@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "privacygate-miniagent"
+version = "0.1.0"
+description = "Minimal workspace-scoped coding agent for PrivacyGate testing"
+requires-python = ">=3.11"
+dependencies = ["langgraph>=1.0,<2", "httpx>=0.28,<1", "prompt-toolkit>=3.0,<4"]
+
+[project.scripts]
+miniagent = "miniagent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["miniagent*"]
+

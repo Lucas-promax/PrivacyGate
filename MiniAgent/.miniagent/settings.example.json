@@ -1,0 +1,25 @@
+{
+  "default_model": "local",
+  "models": {
+    "local": {
+      "model": "your-vllm-model-name",
+      "base_url": "http://127.0.0.1:8000/v1",
+      "api_key": "EMPTY",
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    "deepseek": {
+      "model": "deepseek-chat",
+      "base_url": "https://api.deepseek.com/v1",
+      "extra_body": {
+        "thinking": {
+          "type": "disabled"
+        }
+      },
+      "api_key": ""
+    }
+  }
+}

@@ -1,0 +1,12 @@
+conda_envs/
+__pycache__/
+*.egg-info/
+.cache/
+.pytest_cache/
+MiniAgent/.miniagent/settings.json
+MiniAgent/.miniagent/sessions/
+/docs
+/AGENT.md
+
+# workspace for agent
+workspace1

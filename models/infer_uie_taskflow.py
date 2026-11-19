@@ -1,0 +1,32 @@
+"""Example: python models/infer_uie_taskflow.py --device auto/cpu/gpu:0."""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("PPNLP_HOME", str(Path(__file__).resolve().parents[1] / ".cache/paddlenlp"))
+
+from paddlenlp import Taskflow
+from uie_device import select_device
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--device", choices=["auto", "cpu", "gpu:0"], default="auto")
+    args = parser.parse_args()
+    device = select_device(args.device)
+    print(f"Using {device}", file=sys.stderr)
+    ner = Taskflow(
+        "information_extraction",
+        model="uie-m-base",
+        task_path=str(Path(__file__).resolve().parent / "uie-m-base"),
+        schema=["姓名", "手机号", "邮箱"],
+        device_id=0 if device == "gpu:0" else -1,
+    )
+    text = "联系人张三，手机号13812345678，邮箱zhangsan@example.com。"
+    print(json.dumps(ner(text), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

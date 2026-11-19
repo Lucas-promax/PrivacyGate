@@ -10,3 +10,15 @@ MiniAgent/.miniagent/sessions/
 
 # workspace for agent
 workspace1
+
+# models
+/models/*
+!/models/download_uie-m-base.py
+!/models/requirements.txt
+!/models/infer_uie_manual.py
+!/models/infer_uie_taskflow.py
+!/models/uie_device.py
+
+#datasets
+/dataset/*
+!/dataset/download_pii_bench_zh.py

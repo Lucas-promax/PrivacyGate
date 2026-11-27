@@ -1,0 +1,172 @@
+{
+  "repository": "Umean/B2NERD",
+  "archive_revision": "290e7f34c3b7e13962765e1f7a0c777695c28f03",
+  "training_config_revision": "4cd1a5e8da233323b8b0fae191a31cd8a7d0e289",
+  "split": "curated_train",
+  "totals": {
+    "NER_en": 25403,
+    "NER_zh": 26504
+  },
+  "files": {
+    "NER_en/ACE 2004/train.json": {
+      "samples": 1193,
+      "sha256": "285b05d2a09a3f084b6263206c9bd0919d85f983240ecf0b301ea578b88e4ec3"
+    },
+    "NER_en/ACE 2005/train.json": {
+      "samples": 1433,
+      "sha256": "5570f9c917bbeb741b8c442bc98a97a8d3080fd95751ef8ebfe1e7e2877aa4b5"
+    },
+    "NER_en/AnatEM/train.json": {
+      "samples": 480,
+      "sha256": "831ba8fe60a0b49bf3885fd81dd317e1fa2e70c249f824fca30bfaeb8884e1d9"
+    },
+    "NER_en/bc2gm/train.json": {
+      "samples": 480,
+      "sha256": "8615fbb04ae365c0a9dd131b5030df8fd3a9249f822650a2be352b0d8f3d3eb4"
+    },
+    "NER_en/bc4chemd/train.json": {
+      "samples": 480,
+      "sha256": "77d963ca51ae70d7c50dd916b6fc67fe0e8e0a03cbf4a2ebf96c879a72bb9bbd"
+    },
+    "NER_en/bc5cdr/train.json": {
+      "samples": 592,
+      "sha256": "2cd54c106cf2c0e8a9569e6af13bf7f8656d8932ae7ac6641b6869f345d1f853"
+    },
+    "NER_en/Broad Tweet Corpus/train.json": {
+      "samples": 855,
+      "sha256": "51d0e70332ccb727009d7f8eb60f412d5c4889ac494a8bd0d7210a996f62cee1"
+    },
+    "NER_en/CoNLL 2003/train.json": {
+      "samples": 1069,
+      "sha256": "d2475cf595b9fc15f0f9361c939d3edc29f1b9801ca1fd3a6d60de51665f3654"
+    },
+    "NER_en/FabNER/train.json": {
+      "samples": 1741,
+      "sha256": "0363f4fbaf2dd5e83f454c5da10faa6fd21c39f86ad44f02ef002250d924c3a0"
+    },
+    "NER_en/FindVehicle/train.json": {
+      "samples": 2591,
+      "sha256": "35b13af796692034adba49b89b531b9f4a51329a13119e4668839c8485a86773"
+    },
+    "NER_en/GENIA_NER/train.json": {
+      "samples": 1281,
+      "sha256": "04aaf986f37232aa0b061a4a9caded142fdccf4161cce2da5f7c5ebce4f0e251"
+    },
+    "NER_en/HarveyNER/train.json": {
+      "samples": 405,
+      "sha256": "1d5ac5e77a3ff1f144ea63be5f6ea1349e90f3094c22f8c49167266f922a1f38"
+    },
+    "NER_en/MultiNERD/train.json": {
+      "samples": 4659,
+      "sha256": "4e16d40eba69341a441dd33e0ad40eec44d52d1b86c38d8fa6f1e4117f667c02"
+    },
+    "NER_en/ncbi/train.json": {
+      "samples": 480,
+      "sha256": "f5f55cf498fe5d6cf3be5fddffd8c28c8b0d0718aca1cb60f84938f716eb6c49"
+    },
+    "NER_en/Ontonotes/train.json": {
+      "samples": 4343,
+      "sha256": "f2cfed9c4bee696bad6611ad4180d6c5a5c1c1e00e0e49c73bebc62694f2f201"
+    },
+    "NER_en/PolyglotNER/train.json": {
+      "samples": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "NER_en/TweetNER7/train.json": {
+      "samples": 1325,
+      "sha256": "391897bd2db396269a7bc254ebc6858c6c26572b41ef04ab2929b8503587009b"
+    },
+    "NER_en/WikiANN en/train.json": {
+      "samples": 856,
+      "sha256": "c5cc02f35e63fdc232eae010b7f4302ed2d12235919fe79b6c3ac16ed4bc9c99"
+    },
+    "NER_en/WikiNeural/train.json": {
+      "samples": 1140,
+      "sha256": "13f4c6e95d68ee52e43ed85f956c3a70ee947dc3fdbb37f969d154b53d2fc8d1"
+    },
+    "NER_zh/Boson/train.json": {
+      "samples": 876,
+      "sha256": "735e6095d6206c08d9b685fe27bc1e7aa29bbbd60f1a117adc044c0b9f48249d"
+    },
+    "NER_zh/bank/train.json": {
+      "samples": 1224,
+      "sha256": "74319041abb73bb3d3f432b932d9603d3d8a540fbea55e092ea60a7ea99daf59"
+    },
+    "NER_zh/CCKS2017/train.json": {
+      "samples": 505,
+      "sha256": "07bc8b56249d99eb051a650dd475141ef0bde10adaed5489e44dedc76077aab6"
+    },
+    "NER_zh/CCKS2018/train.json": {
+      "samples": 213,
+      "sha256": "2246c4f7440b9f5a181e7d659681eb2cbf9687db7aa05b59cd1d34d9d23940d6"
+    },
+    "NER_zh/CCKS2019/train.json": {
+      "samples": 422,
+      "sha256": "07deb62ef5a009700aed9c8b1e0e09a5f0aba04ec32f828ee690886734d9e527"
+    },
+    "NER_zh/CCKS2020/train.json": {
+      "samples": 461,
+      "sha256": "4bdd7a3b1a851c53bd2c832f021e7043d199617664e09d1325bb5e3342587ce1"
+    },
+    "NER_zh/chineseliterature-ner/train.json": {
+      "samples": 1675,
+      "sha256": "38dee9a6fc5a35dc8f3eddeaf2801d28265c8b891291dfb9776ea818007c687a"
+    },
+    "NER_zh/finance-sina/train.json": {
+      "samples": 664,
+      "sha256": "a544ad933a5f6470264b23a79b383a49f2b2233f51e783df21a14dac84c8e28e"
+    },
+    "NER_zh/gaiic2022/train.json": {
+      "samples": 2061,
+      "sha256": "91ea6b75d2899627ccf1648dd84ff802627a9b14c4ac58a2b6fad6042cd10f4b"
+    },
+    "NER_zh/imcs21/train.json": {
+      "samples": 1773,
+      "sha256": "9d7f1c14ec11d770c2fb4cbde4604f51928a77a8dd728aeba28257ac514e480f"
+    },
+    "NER_zh/MSRA/train.json": {
+      "samples": 867,
+      "sha256": "2cffc802f380fe9ec5416a66ef2c1254be9bfab2e5688a8f620735b49d8f0779"
+    },
+    "NER_zh/multiconer22/train.json": {
+      "samples": 1889,
+      "sha256": "2b04f4a65816212c643ee30d7dca0f91dc7ffafd0eb068d04d24927d05a5f1d6"
+    },
+    "NER_zh/multiconer23/train.json": {
+      "samples": 4839,
+      "sha256": "7d29e2638c526e3b9b6950e2023047ccb14e11f25002a59bf647effeb713db19"
+    },
+    "NER_zh/nlpcc2018/train.json": {
+      "samples": 1754,
+      "sha256": "237dcd4e7e6492c7871b21353669b55647bccae3748427c1ebe8633e28a32dbe"
+    },
+    "NER_zh/peopledaily2014/train.json": {
+      "samples": 1084,
+      "sha256": "82c69a980f496022995eb47634bec2ab400878832bd8073a1073afbe15136a91"
+    },
+    "NER_zh/ruijinmcc/train.json": {
+      "samples": 2680,
+      "sha256": "074b63784a4ca5709dc02af50be66c98d167bfe996030a9d787690b3ef06b895"
+    },
+    "NER_zh/Taobao/train.json": {
+      "samples": 982,
+      "sha256": "0206aa4d9a8708a7a5a01045a512241829d58d028a4596162c1fd2233dac5901"
+    },
+    "NER_zh/wanchuang/train.json": {
+      "samples": 506,
+      "sha256": "bee5d6e00975415169ab5c148214104e3ea05f013655631efd842324168071af"
+    },
+    "NER_zh/Microbiota/train.json": {
+      "samples": 71,
+      "sha256": "4aad6f4461081114a00bf884a7ed8b17fb3c6a73dd21924c0c7db9fd644962e5"
+    },
+    "NER_zh/resume/train.json": {
+      "samples": 986,
+      "sha256": "262200ed146f92f697f31a4b12f67420a418e9a80772fee5159b7d3db808e004"
+    },
+    "NER_zh/youku/train.json": {
+      "samples": 972,
+      "sha256": "04586b0dcce9d29a21d303df6005f4510de9ef435d2dc47bf9876ccac5ed8d25"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+"""Run Gate2 over text and map window-local spans back to the original input."""
+
+from typing import Mapping, Sequence
+
+from .entities import PROMPT_TYPES, classify
+from .models import EntityModel, Finding
+
+_WINDOW_CHARS = 384
+_OVERLAP_CHARS = 96
+_BATCH_WINDOWS = 32
+
+
+class NERDetector:
+    def __init__(self, model: EntityModel, *, min_confidence: float = 0.5):
+        if not 0 <= min_confidence <= 1:
+            raise ValueError("min_confidence must be between 0 and 1")
+        self._model = model
+        self._min_confidence = min_confidence
+
+    def detect(
+        self, text: str, *, extra_prompt_types: Mapping[str, str] | None = None
+    ) -> list[Finding]:
+        return self.detect_batch([text], extra_prompt_types=extra_prompt_types)[0]
+
+    def detect_batch(
+        self, texts: Sequence[str], *, extra_prompt_types: Mapping[str, str] | None = None
+    ) -> list[list[Finding]]:
+        prompt_types = PROMPT_TYPES
+        if extra_prompt_types:
+            for prompt, entity_type in extra_prompt_types.items():
+                if not prompt.strip() or not entity_type.strip():
+                    raise ValueError("Prompts and entity types must be nonempty")
+            prompt_types = {**PROMPT_TYPES, **extra_prompt_types}
+        extra_prompts = tuple(prompt_types) if prompt_types.keys() != PROMPT_TYPES.keys() else None
+        findings: list[dict[tuple[int, int, str], Finding]] = [{} for _ in texts]
+        windows = []
+        for index, text in enumerate(texts):
+            if not text.strip():
+                continue
+            for offset in range(0, len(text), _WINDOW_CHARS - _OVERLAP_CHARS):
+                window = text[offset:offset + _WINDOW_CHARS]
+                if window.strip():
+                    windows.append((index, offset, window))
+                    if len(windows) == _BATCH_WINDOWS:
+                        self._collect(windows, findings, prompt_types, extra_prompts)
+                        windows.clear()
+                if offset + _WINDOW_CHARS >= len(text):
+                    break
+        if windows:
+            self._collect(windows, findings, prompt_types, extra_prompts)
+        return [[by_span[key] for key in sorted(by_span)] for by_span in findings]
+
+    def _collect(self, windows, findings, prompt_types, prompts):
+        texts = [window for _, _, window in windows]
+        predictions = self._model.predict(texts, prompts=prompts) if prompts else self._model.predict(texts)
+        if len(predictions) != len(windows):
+            raise ValueError("Model result count does not match the input count")
+        for (index, offset, window), candidates in zip(windows, predictions):
+            for candidate in candidates:
+                finding = classify(window, candidate, offset, self._min_confidence, prompt_types)
+                if finding is None:
+                    continue
+                key = finding.start, finding.end, finding.entity_type
+                previous = findings[index].get(key)
+                if previous is None or previous.confidence < finding.confidence:
+                    findings[index][key] = finding

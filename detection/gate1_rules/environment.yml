@@ -1,0 +1,3 @@
+name: gate
+dependencies:
+  - python=3.11.15

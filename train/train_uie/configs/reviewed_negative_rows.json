@@ -1,0 +1,833 @@
+[
+  {
+    "source": "NER_zh/multiconer22/train.json",
+    "row": 1575,
+    "text_sha256": "d6cfe34afcde8209c3da8a4b699118b8f9133b04e3879d9726278b2737db0a48",
+    "exclude_types": [
+      "person",
+      "organization",
+      "creative_work"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer22/train.json",
+    "row": 409,
+    "text_sha256": "dfa6ab538d5f1703051d81f7daa003782930d61cb60468c7bbb596374262fd13",
+    "exclude_types": [
+      "organization",
+      "creative_work"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer22/train.json",
+    "row": 19,
+    "text_sha256": "b593d7f2fe8896377178efac4490bbdbbdc563dbbd715d456e4beac193f417f6",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer22/train.json",
+    "row": 1746,
+    "text_sha256": "f596888c9b7a1f998413be591a8251bbd6a2bfe6b633aedf651c9db5bf9fb497",
+    "exclude_types": [
+      "person",
+      "organization",
+      "creative_work"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer22/train.json",
+    "row": 393,
+    "text_sha256": "074396555e21ffe4ada63b7516082f12fd0a93faceb4f449f44917647fb5bb8b",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer23/train.json",
+    "row": 2128,
+    "text_sha256": "27c538ded38ddbc1cb15d10bffe3548c25ca2433318c6c0930b7ecbffe8e91c6",
+    "exclude_types": [
+      "person",
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer23/train.json",
+    "row": 349,
+    "text_sha256": "1a6ab518535afd37c42ed6761457cfa97d52f8b59e7d3e532beb51144b807173",
+    "exclude_types": [
+      "person",
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer23/train.json",
+    "row": 698,
+    "text_sha256": "450c4e0f00119d6d348d4e18c58f22cc6d50d3c686fba48ddba5c01e7123726d",
+    "exclude_types": [
+      "person",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer23/train.json",
+    "row": 898,
+    "text_sha256": "f6cf74a8d86f3a89f38bb483b0eead8ee31f0e28e71134f89aa53c8bef2b9248",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/multiconer23/train.json",
+    "row": 3158,
+    "text_sha256": "8f16a1306343426ddfcd66bd3738bb33e5c45bd2d50ea242deaf508c1b83af7a",
+    "exclude_types": [
+      "person",
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/peopledaily2014/train.json",
+    "row": 46,
+    "text_sha256": "1454feb8a424022ff2e002789c276f9b17fdf80ccd77e8181a92d13c3ab7ea3e",
+    "exclude_types": [
+      "person",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/peopledaily2014/train.json",
+    "row": 667,
+    "text_sha256": "dca29abfa43f233be508adc843197bd691f8b81796ed4bc50658252a67d73e41",
+    "exclude_types": [
+      "person"
+    ]
+  },
+  {
+    "source": "NER_zh/peopledaily2014/train.json",
+    "row": 213,
+    "text_sha256": "762a8a1aa34f4386191eacf3ec9548c84d82d202fa189e2081bd662c36f9b0a6",
+    "exclude_types": [
+      "person",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/peopledaily2014/train.json",
+    "row": 530,
+    "text_sha256": "7dc57e66c1fda1068dc73b3f178f5405446afba3328633a1a26d8c52e7a4675a",
+    "exclude_types": [
+      "person",
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 927,
+    "text_sha256": "82b065401a4c9b63c6f66a4206452b5a3a152f92883ffcbc91931958c1ac5220",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 1062,
+    "text_sha256": "95079be0d6f397077076dbd6ed716ba0152ef6f2ae0d2e701805d8dbb75a14b8",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 465,
+    "text_sha256": "24af82e13ffebdaa496a632e2955ff9d1c3c229166935f98599b0d5628e1ba43",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 352,
+    "text_sha256": "91caa0922903a4605f18d6f6c2a44d07a0362ce0157e2292d88c9fd8f25bad7f",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 246,
+    "text_sha256": "b7d86c3ecb84ed537bc76ee6671c4fd7933e3b4d6fda3470e63ea5a5d98eae33",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 1531,
+    "text_sha256": "59973ba2f02bce1fa4b15eace6e239ad6f6e92dd14d5ea122149b71068d323de",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 64,
+    "text_sha256": "972367a2611f65b8e5a763ab87ae9f12ff766c497434f0d7f0dbd6a4696a6602",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_zh/MSRA/train.json",
+    "row": 749,
+    "text_sha256": "27bb95f58119228e1f07e9d6f5627cee445cf39b5060e327a20b4847338a6fc6",
+    "exclude_types": [
+      "location",
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_zh/MSRA/train.json",
+    "row": 645,
+    "text_sha256": "23e47a63485a055c725752968acc2fcec60c973b3a5a1c552165b64435b7234b",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/MSRA/train.json",
+    "row": 235,
+    "text_sha256": "690e303757b3e53d8c8724de0413bbf4755f630f30bde44ab376fc3d870a5f08",
+    "exclude_types": [
+      "person"
+    ]
+  },
+  {
+    "source": "NER_zh/MSRA/train.json",
+    "row": 688,
+    "text_sha256": "c40ac5eaf9340e71254ecf9c42b34f95346aac5129f0623a2e06a45da6f781ad",
+    "exclude_types": [
+      "person",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/MSRA/train.json",
+    "row": 97,
+    "text_sha256": "2817e666ca7334a0523e48bcd469d81a60f1720f78626c19bbcfaf5d2ed5d5da",
+    "exclude_types": [
+      "person",
+      "organization",
+      "creative_work"
+    ]
+  },
+  {
+    "source": "NER_zh/MSRA/train.json",
+    "row": 356,
+    "text_sha256": "9e9a3ad86099259076ffa92de5ee038fb0d74a312c136006fcc59ed64e6268ae",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 706,
+    "text_sha256": "b8501b0909918ceb4eaa2fdbfd360d16d09316f56a411578b7a1639f394805ce",
+    "exclude_types": [
+      "medication",
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 520,
+    "text_sha256": "d50471d5ff8df4ef812f9902b6583b79f391d28e04b3c9c80d9c2b26eb32d457",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 1222,
+    "text_sha256": "d77258f882fa23cd7bdfcf31b61c7621cf816f1fbd7bc3da96b14508ca5105fc",
+    "exclude_types": [
+      "medication"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 1623,
+    "text_sha256": "d3861da4808660f0c0ac77d9dcabafaaed7f0075d5f4fcec55fb38c602bac3a4",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_zh/Taobao/train.json",
+    "row": 49,
+    "text_sha256": "6ba51a7762ea97cc56359c3935279c907802e099338027f4c033657c2713cf7e",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_zh/resume/train.json",
+    "row": 171,
+    "text_sha256": "aeb0c867e31ad0226d8b99fce8b30e13a8ae7c05e6ba126470d6a26d2e066996",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/resume/train.json",
+    "row": 371,
+    "text_sha256": "885d6dbef89a1bf539201f59c0df9707fdcad00c6336ef6faf34095e12b7831f",
+    "exclude_types": [
+      "person",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/resume/train.json",
+    "row": 517,
+    "text_sha256": "ed1c1094d0f1e9f7bdfa5d2152fb7730bb34133c9764282a8307f91db472d9ba",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/resume/train.json",
+    "row": 399,
+    "text_sha256": "966a0afd943231d968283f094972c8c893221d5d78cb3f3fb09cf9121cd84df1",
+    "exclude_types": [
+      "location"
+    ]
+  },
+  {
+    "source": "NER_zh/resume/train.json",
+    "row": 656,
+    "text_sha256": "a9b1c3c710d1d2a5b4b5953c800cfe7b690950191c195f9163de18a8ec285934",
+    "exclude_types": [
+      "person",
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 3903,
+    "text_sha256": "25e55df6cdc63243ff924cbfdc300488f05b7960414ac6fd14fc2f7651132dcf",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 3818,
+    "text_sha256": "d8b74b486f9cb0d532d34f3347a473b423f811bc92ee124cb228e175368c3219",
+    "exclude_types": [
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 1608,
+    "text_sha256": "7b9090da92ae7a239e4a9947ecc9f4db556decb2809cf00751576690de9b3417",
+    "exclude_types": [
+      "creative_work",
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 1511,
+    "text_sha256": "6ed69318285925bb46ce9b674d45a874eb0b836c22f5769a1ca2ed7ebc9bf15b",
+    "exclude_types": [
+      "creative_work",
+      "person"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 4316,
+    "text_sha256": "02acf1f038c0f921a32acf3615f4479314b8317847cfac6979cc0d3e99fc0d3d",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 1068,
+    "text_sha256": "0b60c35ed66f3df947b6302181a9a863466adf5b821b6424962bb3fb8528c60e",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/bc5cdr/train.json",
+    "row": 233,
+    "text_sha256": "ace53e0db615e1c6db9efff1891f9022fbc761cd961406e524a1e2d45acb1091",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/bc5cdr/train.json",
+    "row": 521,
+    "text_sha256": "beae5e155aa79fdd6c33b5790c360af234aa5879ea3ef054308b000a225b0070",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/bc5cdr/train.json",
+    "row": 450,
+    "text_sha256": "46aa428e228ef44ae9fb8c4833842e85ec660d147d91291a037eddd02ca02372",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/bc5cdr/train.json",
+    "row": 210,
+    "text_sha256": "707f3b4022a0d9a8ea78319e210f4806cb942714b2071c54c289040e669736d2",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/bc5cdr/train.json",
+    "row": 372,
+    "text_sha256": "90fa25de5bb61cf5311844172f191a83c8be23f02c38d3b3de6879080f99809b",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 403,
+    "text_sha256": "0c34479b5e0034d467a2559995217e2e2f01541974963e18dc95a6a58af50f61",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 372,
+    "text_sha256": "14a015077628b217002f7e46c75685f222c1a812e3a0f04a6ef887dfbd15621f",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 408,
+    "text_sha256": "f7bea4558e9fffa7c5a488f2928a7c89f88f1a1d51bbdfb9e7c014ffd1f519bb",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 116,
+    "text_sha256": "5be0618ccdd4ec1cfd20e00cc6abf0255337ad48311b3db9068e63bdd836d801",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/MultiNERD/train.json",
+    "row": 344,
+    "text_sha256": "50f5f12f16775bbaa90aab13c87a4b86c0a501e6109bcd41ef55a605068faa53",
+    "exclude_types": [
+      "person"
+    ]
+  },
+  {
+    "source": "NER_en/MultiNERD/train.json",
+    "row": 130,
+    "text_sha256": "07e5369c57b040992047aacc911c0cf7faffd5d9269224856d7b845d9380ef38",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/MultiNERD/train.json",
+    "row": 386,
+    "text_sha256": "107405ee8f7441315bddff319fc8bd8fc0bf63f4c52723886f3fbac01ed200c1",
+    "exclude_types": [
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/MultiNERD/train.json",
+    "row": 3477,
+    "text_sha256": "4645c2980078b5ac2d7989c3fe1701082a9beba42d5f9e7283c65e1f2069b7f0",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/MultiNERD/train.json",
+    "row": 2957,
+    "text_sha256": "98f23427adcb77dd66132f65b88c30b6b113b41d4b3c9537fda9c9cb7b65a5a8",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/FindVehicle/train.json",
+    "row": 1311,
+    "text_sha256": "cccd9768a2f9b18f49c9840e9a4a5cb3e2a4024d8abd943224cda064890e5241",
+    "exclude_types": [
+      "vehicle_brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_en/FindVehicle/train.json",
+    "row": 1664,
+    "text_sha256": "f3f2e687cfd328dca44250d9019779868d47de58f495d9345acd965c8a316153",
+    "exclude_types": [
+      "vehicle_brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_en/FindVehicle/train.json",
+    "row": 381,
+    "text_sha256": "a0b47e5529869329ef0d7904c75cd57653d2c287d9ed9fbcb6135a9e0445e101",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/WikiNeural/train.json",
+    "row": 908,
+    "text_sha256": "7535d6c23d1ec90dc035dc404085b6b8cf5c7d8d3421d62d3b85b60e4a2fc737",
+    "exclude_types": [
+      "person",
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/WikiNeural/train.json",
+    "row": 937,
+    "text_sha256": "ed999c7a5e9fe9dd8ab6a9fb4cc078592684f1c891e53652bd8dfd8f219cef57",
+    "exclude_types": [
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_en/WikiNeural/train.json",
+    "row": 404,
+    "text_sha256": "a21069aef67be9648a9f9e687156cc6f4d3f2441ea3c0a22683ebc4f07235dcf",
+    "exclude_types": [
+      "location",
+      "event"
+    ]
+  },
+  {
+    "source": "NER_en/WikiNeural/train.json",
+    "row": 84,
+    "text_sha256": "bee6eae778faa759a06b9ca8eb027cdd8c496a3790e1637692dfa6eae65570f1",
+    "exclude_types": [
+      "location",
+      "product",
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_en/WikiNeural/train.json",
+    "row": 975,
+    "text_sha256": "81c7a14a83fc4d4b08de673869147077a72d9e2156cdc8ed9ca407d2c15dc6fd",
+    "exclude_types": [
+      "person",
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/CoNLL 2003/train.json",
+    "row": 570,
+    "text_sha256": "97bf504c2d0fd467482896db1d8aceb1fa43c6f1711fb7c9fa32d0f79f3f377c",
+    "exclude_types": [
+      "organization",
+      "event"
+    ]
+  },
+  {
+    "source": "NER_en/CoNLL 2003/train.json",
+    "row": 480,
+    "text_sha256": "9299ef4aee7cfe3d3e111079c78b200964a8751319a0e1dd862bbfda21611609",
+    "exclude_types": [
+      "organization",
+      "person"
+    ]
+  },
+  {
+    "source": "NER_en/CoNLL 2003/train.json",
+    "row": 364,
+    "text_sha256": "9b132e7673910334a0bacf2462034d8a9afa99169985e3cde730c372a8c4ee26",
+    "exclude_types": [
+      "organization",
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/CoNLL 2003/train.json",
+    "row": 221,
+    "text_sha256": "9d026d933e5cda1881fca4ad7ebb9cf676510270c3d94b34cbb92e84e451f077",
+    "exclude_types": [
+      "person",
+      "location",
+      "organization",
+      "vehicle_brand"
+    ]
+  },
+  {
+    "source": "NER_en/CoNLL 2003/train.json",
+    "row": 1039,
+    "text_sha256": "5442c37a6eeb61dab63d0b7fc12aa0bde3954b0cc6d9f5f6f150d9e525ae93ae",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/CoNLL 2003/train.json",
+    "row": 26,
+    "text_sha256": "b1182b9582e905cebb25cd53561cf8b93a012589b45af0b5cb8317f04a261a4a",
+    "exclude_types": [
+      "location"
+    ]
+  },
+  {
+    "source": "NER_en/Broad Tweet Corpus/train.json",
+    "row": 761,
+    "text_sha256": "2e136ef3a65af43bf3ac7dedd928a7e91e214fcd7921b171b8a04a3aa1078fa8",
+    "exclude_types": [
+      "person",
+      "location",
+      "event"
+    ]
+  },
+  {
+    "source": "NER_en/Broad Tweet Corpus/train.json",
+    "row": 4,
+    "text_sha256": "85c5a7d4c83285e2d9aade2bfdb2b135432098867014e482ec9c077caeeac886",
+    "exclude_types": [
+      "creative_work",
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_en/Broad Tweet Corpus/train.json",
+    "row": 419,
+    "text_sha256": "0a107dd0c814c4dfa545d1710a1fbef41d862d5a0735c1290a983a94a3bb244d",
+    "exclude_types": [
+      "person",
+      "event"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 577,
+    "text_sha256": "cd4e353fb82e30c5afb9a7f6b7582e8c2ad0557c00d17de74b378d7b124403c9",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 1441,
+    "text_sha256": "6d84fc181a001236f5582a5e622870c43fe4c80453c556bf84ed178cc02910f8",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 477,
+    "text_sha256": "9de15af0ffc633d68637b8ceb2ea695c764cb13555dcef1149a374a321d90a80",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 1129,
+    "text_sha256": "bfe43a34ec716d0a5e716de8f2b3198124f62af6764cc7987486fb177af99fc6",
+    "exclude_types": [
+      "medication"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 1005,
+    "text_sha256": "5e6b06969c533ffc047175ef5deb1e4fa1faf1aea145aecb323e88f170362aa8",
+    "exclude_types": [
+      "medication"
+    ]
+  },
+  {
+    "source": "NER_zh/imcs21/train.json",
+    "row": 244,
+    "text_sha256": "1632cfbf60e94703d6836c0dc8d1aec500234e5e14f40288729431f5b1fe86a1",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 1650,
+    "text_sha256": "b82a5c96fca79c1758d3b7e348c452de8feeed56a5dedb58ad847646a6645404",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 1000,
+    "text_sha256": "cd0d1a92373f37ff1af8a8fcdd386e6787a40dbf2c2d998e2f8b0d7a7e82710f",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 1587,
+    "text_sha256": "7fde089a8eca5028e1cf4fbd5344e2b009ab75438247ee790dff3c9bec0a6fb1",
+    "exclude_types": [
+      "brand",
+      "product",
+      "creative_work"
+    ]
+  },
+  {
+    "source": "NER_zh/gaiic2022/train.json",
+    "row": 1327,
+    "text_sha256": "9792fc24c413102bb4e999544ca34e95bb5d947a215040bb27a9ef4210436aad",
+    "exclude_types": [
+      "brand",
+      "product",
+      "organization"
+    ]
+  },
+  {
+    "source": "NER_zh/Taobao/train.json",
+    "row": 587,
+    "text_sha256": "ee8039899efda86f8c3c61319dda71a156bdee439af52be22d0278ced88ace2e",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_zh/Taobao/train.json",
+    "row": 680,
+    "text_sha256": "f8938eedb2b349c157d04282d9188de820000d98b498e741644ecdcebc13e0b2",
+    "exclude_types": [
+      "brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 3641,
+    "text_sha256": "7e80431a4f7b3e1c049620b4fe77c986c13ddd34dcc5eab72300b57c22c0a8fc",
+    "exclude_types": [
+      "person"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 4080,
+    "text_sha256": "fd3fe2f380b91fc5b09c29e1606f2085b1640a4b34d01c44d100a5f48f351ab6",
+    "exclude_types": [
+      "creative_work"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 3229,
+    "text_sha256": "c352050acbc0e5faf19a8d1adb449fb57fce2476fe696089974a8308fb2b0ed4",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 31,
+    "text_sha256": "d5000bbef432736baecd010055f4e9cae412383a4609359f3335af55d55eb21a",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 1645,
+    "text_sha256": "7a6105fce170a1c33b9a1e93ae77041884cff2856f823aa0136ab38e492f9271",
+    "exclude_types": [
+      "location",
+      "event"
+    ]
+  },
+  {
+    "source": "NER_en/Ontonotes/train.json",
+    "row": 192,
+    "text_sha256": "02c9fae70124d4f011fb25410c43391be0e869c1973619703f5e9b02d7284b41",
+    "exclude_types": [
+      "person"
+    ]
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 307,
+    "text_sha256": "ba2767660aa69f871dcc6d53dae873ccc2d401a9b8265271e4423dd51b7743cf",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 435,
+    "text_sha256": "9fcc925f304385e5a945ab696746860f744bbf3ca32a0de073da73004e5d3738",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 63,
+    "text_sha256": "b9e53d224e6e83adb50caae50714df7806158b780caa315fdfbe47a8788652c2",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 470,
+    "text_sha256": "584a962c050912e276e538a379587235f4d4b6b1c26edde6237164fe037739bd",
+    "exclude_types": []
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 216,
+    "text_sha256": "6ec4c82df632897e2e5865e029bbc66cb60b5e6692256545b5560b4893134f1a",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/ncbi/train.json",
+    "row": 25,
+    "text_sha256": "561b8cbf6e7aede9eae11bd57874c9f12029086754d8664a209599c806891b2b",
+    "exclude_types": [
+      "disease"
+    ]
+  },
+  {
+    "source": "NER_en/FindVehicle/train.json",
+    "row": 89,
+    "text_sha256": "c67c2c6649d191ef53c0483bee98fb8d9e2b35a5194df445cfae3b5f2ba6fe64",
+    "exclude_types": [
+      "vehicle_brand",
+      "product"
+    ]
+  },
+  {
+    "source": "NER_en/FindVehicle/train.json",
+    "row": 1954,
+    "text_sha256": "7af863bf65b4940fb72348947151a4ec0dc2bcab0727da89331a7d4387f086f0",
+    "exclude_types": [
+      "vehicle_brand",
+      "product"
+    ]
+  }
+]

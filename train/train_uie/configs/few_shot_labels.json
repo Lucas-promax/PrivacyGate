@@ -1,0 +1,29 @@
+{
+  "languages": {
+    "zh": [
+      {"type": "person", "prompt": "姓名", "source_labels": ["人名"]},
+      {"type": "organization", "prompt": "组织机构名称", "source_labels": ["组织机构名", "组织机构名->公司"]},
+      {"type": "location", "prompt": "地理位置", "source_labels": ["地名或地理政治实体", "地理政治实体"]},
+      {"type": "product", "prompt": "产品名称", "source_labels": ["产品名"]},
+      {"type": "creative_work", "prompt": "作品名称", "source_labels": ["作品名", "作品名->文字作品", "作品名->影像作品"]},
+      {"type": "disease", "prompt": "疾病名称", "source_labels": ["疾病名"]},
+      {"type": "brand", "prompt": "品牌名", "source_labels": ["品牌名"]},
+      {"type": "medication", "prompt": "药物名称", "source_labels": ["药物名", "药品名"]}
+    ],
+    "en": [
+      {"type": "person", "prompt": "person name", "source_labels": ["person"]},
+      {"type": "organization", "prompt": "organization name", "source_labels": ["organization", "organization -> corporation"]},
+      {"type": "location", "prompt": "location", "source_labels": ["location", "geo-political entity"]},
+      {"type": "product", "prompt": "product name", "source_labels": ["product name"]},
+      {"type": "creative_work", "prompt": "creative work title", "source_labels": ["creative work"]},
+      {"type": "disease", "prompt": "disease name", "source_labels": ["disease", "disease name"]},
+      {"type": "event", "prompt": "event name", "source_labels": ["event name", "event name -> others"]},
+      {"type": "vehicle_brand", "prompt": "vehicle brand name", "source_labels": ["brand of vehicle"]}
+    ]
+  },
+  "quotas_per_group": {
+    "train": {"positive": 5, "negative": 3},
+    "dev": {"positive": 10, "negative": 5},
+    "test": {"positive": 20, "negative": 10}
+  }
+}

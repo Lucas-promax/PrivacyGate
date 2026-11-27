@@ -1,0 +1,1449 @@
+{
+  "version": 1,
+  "types": {
+    "person": {
+      "prompts": {
+        "zh": [
+          "人名",
+          "姓名"
+        ],
+        "en": [
+          "person name",
+          "personal name"
+        ]
+      },
+      "entries": [
+        {
+          "entity_id": "person_76feee443f62",
+          "text": "张三",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_c58febedfa52",
+          "text": "李华",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_568ff3dcae69",
+          "text": "王小明",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_8ffbf04bfc39",
+          "text": "陈亦舟",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_78498da5750f",
+          "text": "林若曦",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_265aa2116997",
+          "text": "周明远",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_97cdf357402c",
+          "text": "赵子涵",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_3cdd5caf7379",
+          "text": "欧阳明",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_8b99e0978421",
+          "text": "司马文轩",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_27e1d518d606",
+          "text": "上官清",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_dd6fb9ee7045",
+          "text": "马云",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_68f0c9f951d5",
+          "text": "马化腾",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_41642efcadf8",
+          "text": "雷军",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_2ca4c60aecd0",
+          "text": "任正非",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_0f411cdaaf06",
+          "text": "刘强东",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_7dedcdc725d8",
+          "text": "李彦宏",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_53278a2f5bca",
+          "text": "鲁迅",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_45c9198915ea",
+          "text": "诸葛亮",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_bc988ad1adfe",
+          "text": "钱学森",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_d7db0178bdea",
+          "text": "屠呦呦",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_634c5d41d79e",
+          "text": "John Smith",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_af8acf91f546",
+          "text": "David Wilson",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_34458bcea5fc",
+          "text": "Emily Carter",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_9bb9101e9946",
+          "text": "Michael Brown",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_1b0a0ca3218b",
+          "text": "James Anderson",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_f2b81e35b7fa",
+          "text": "Olivia Taylor",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_48e6514f3e13",
+          "text": "Sophia Bennett",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_489fa2b48044",
+          "text": "Ethan Parker",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_07067f6c6233",
+          "text": "Alex Chen",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_7e705d87faa6",
+          "text": "Lisa Wang",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "person_fc6c5e8893ba",
+          "text": "Elon Musk",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_b2bacd740513",
+          "text": "Bill Gates",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_7dfdd749c566",
+          "text": "Sam Altman",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_8b5575804472",
+          "text": "Tim Cook",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_6b285bae09bc",
+          "text": "Steve Jobs",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_f4eaa6bcdb9f",
+          "text": "Albert Einstein",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_418506cf9ddb",
+          "text": "Alan Turing",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_77cf8f75a5f6",
+          "text": "Richard Feynman",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "person_64c8c03c29bd",
+          "text": "Jordan",
+          "lang": "en",
+          "origin": "synthetic",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "person_c0c0f5724912",
+          "text": "Alice",
+          "lang": "en",
+          "origin": "synthetic"
+        }
+      ]
+    },
+    "organization": {
+      "prompts": {
+        "zh": [
+          "组织机构名称",
+          "机构名称"
+        ],
+        "en": [
+          "organization name",
+          "institution name"
+        ]
+      },
+      "entries": [
+        {
+          "entity_id": "organization_1daee38b5973",
+          "text": "腾讯",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_0b5071b538bf",
+          "text": "阿里巴巴",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_527474f39dc9",
+          "text": "华为",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_d902c4430717",
+          "text": "百度",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_25b48bc5ee10",
+          "text": "字节跳动",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_apple",
+          "text": "苹果",
+          "lang": "zh",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "organization_548e049b4a67",
+          "text": "国家电网",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_bb3eb66908ee",
+          "text": "中国工商银行",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_1301383af96d",
+          "text": "清华大学",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_503666f8038d",
+          "text": "浙江大学",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_eb4ceffd4e14",
+          "text": "中国科学院",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_2cce881dccd1",
+          "text": "杭州启辰科技有限公司",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_af4dd9b92ba8",
+          "text": "北京云澜智能科技有限公司",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_cffa53f6d057",
+          "text": "上海远川信息技术有限公司",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_f3b531643897",
+          "text": "宁波星河网络科技有限公司",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_2810fd6dff5e",
+          "text": "天启智能",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_3bab355eb866",
+          "text": "明远科技",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_34d7b25416cc",
+          "text": "星河研究院",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_7f5fa0931d01",
+          "text": "启明计算技术研究中心",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_dd1ce29b56c0",
+          "text": "云舟工作室",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_3cfa6885e555",
+          "text": "Microsoft",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_04600da5c0ed",
+          "text": "Google",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_apple",
+          "text": "Apple",
+          "lang": "en",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "organization_352f5199d6a8",
+          "text": "OpenAI",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_cbf0fa3a2c05",
+          "text": "NVIDIA",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_dd1f83d8f24d",
+          "text": "Amazon",
+          "lang": "en",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "organization_104a1bae5b32",
+          "text": "Tesla",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_8d856ecceb1d",
+          "text": "IBM",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_a60cd887d1da",
+          "text": "MIT",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_016950ea265b",
+          "text": "Stanford University",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_7506ca092f2b",
+          "text": "NASA",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_4a2dd8016934",
+          "text": "United Nations",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "organization_3a6659bcc704",
+          "text": "Nexora Labs",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_1aec45ddc6a0",
+          "text": "SilverOak Technologies",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_76de372de14c",
+          "text": "Vertex Dynamics",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_7f5208f71242",
+          "text": "BluePeak Solutions",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_ace0163eadf8",
+          "text": "Horizon Systems",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_4f3722c8e395",
+          "text": "Greenfield Analytics",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_cc5f292bf615",
+          "text": "Westbridge Institute",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "organization_f50669e0b50a",
+          "text": "Pinewood Studio",
+          "lang": "en",
+          "origin": "synthetic"
+        }
+      ]
+    },
+    "location": {
+      "prompts": {
+        "zh": [
+          "地理位置",
+          "地名",
+          "详细地址"
+        ],
+        "en": [
+          "location",
+          "place name",
+          "street address"
+        ]
+      },
+      "entries": [
+        {
+          "entity_id": "location_8c9af69bb4f2",
+          "text": "中国",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_55adbd3c9561",
+          "text": "日本",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_008605c79dac",
+          "text": "浙江省",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_2d92fef801da",
+          "text": "北京市",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_2b98df3c1eb5",
+          "text": "杭州",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_55442be5cfa7",
+          "text": "宁波",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_100983b1979d",
+          "text": "滨江区",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_63731a98575e",
+          "text": "海淀区",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_68ad36735f9a",
+          "text": "西湖",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "location_57bf4fe4e59d",
+          "text": "中关村",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_7bed89a730b5",
+          "text": "西溪科技园",
+          "lang": "zh",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_69838ff7cca0",
+          "text": "文一路88号",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_60c99cbba8d1",
+          "text": "江南大道168号",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_4d3f50d8d174",
+          "text": "海创园A座三楼",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_cb1fa500f496",
+          "text": "杭州市滨江区江南大道168号",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_ceee5073d438",
+          "text": "星河路科技大厦",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_fd15ddee9db7",
+          "text": "云溪产业园",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_09a8d96db025",
+          "text": "明湖村",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_a0b971f2c629",
+          "text": "青石镇",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_509c95e392c0",
+          "text": "远山新区",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_9b0047088f85",
+          "text": "United States",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_1c5c9ae8bb21",
+          "text": "United Kingdom",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_49e174320c15",
+          "text": "California",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_5c14c58c1e37",
+          "text": "London",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_d0d114e63649",
+          "text": "Seattle",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_6fa108cd5dbf",
+          "text": "New York",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_bc06278084d8",
+          "text": "Brooklyn",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_33b9b1f0f2cf",
+          "text": "Manhattan",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_1f0e5c436604",
+          "text": "Central Park",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_a175756bc6a1",
+          "text": "Silicon Valley",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_6b9af0299314",
+          "text": "Cambridge",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_64c8c03c29bd",
+          "text": "Jordan",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "location_599fa2f7bc8b",
+          "text": "Phoenix",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "place",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "location_88e95c004f0f",
+          "text": "42 Oak Street",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_fddee392358c",
+          "text": "125 West Avenue, Boston",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_1b25f0933ffe",
+          "text": "18 Maple Drive",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_eb7d4390bf21",
+          "text": "Building B, Riverside Park",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_9656a9260f28",
+          "text": "Northbridge Business Park",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_a976659ab0bf",
+          "text": "Pinewood Village",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_494acbb2e03f",
+          "text": "Silverlake District",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_0c104c54deb4",
+          "text": "云溪路27号松影中心B座201室",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_db8e2a9733de",
+          "text": "松石街15号2号楼",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_8679ff18138a",
+          "text": "27 Moss Lane, Building C",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_9b3dce950484",
+          "text": "Unit 7, 16 Willow Walk",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "address"
+        },
+        {
+          "entity_id": "location_5625c132e2e1",
+          "text": "栖竹湾",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_f45b55a56805",
+          "text": "松岚新区",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_130c093a484a",
+          "text": "Mosswater Bay",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "place"
+        },
+        {
+          "entity_id": "location_960af3ff2dde",
+          "text": "Willowmere District",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "place"
+        }
+      ]
+    },
+    "project": {
+      "prompts": {
+        "zh": [
+          "项目名称",
+          "项目代号"
+        ],
+        "en": [
+          "project name",
+          "project codename"
+        ]
+      },
+      "entries": [
+        {
+          "entity_id": "project_b31859035e36",
+          "text": "星火计划",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_acf8b11a1d61",
+          "text": "天枢项目",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_fe9e20ce7c32",
+          "text": "曙光工程",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_f3de51bf43df",
+          "text": "深蓝计划",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_78b0aa77f4af",
+          "text": "隐私网关项目",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_412bab991ada",
+          "text": "智能家居系统",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_78474bf8d4d5",
+          "text": "下一代推理引擎",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_f648812759ff",
+          "text": "智慧城市建设项目",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_20f38552bece",
+          "text": "数据安全治理计划",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_f183f7b366bb",
+          "text": "云舟",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_f790c34255bb",
+          "text": "青鸟",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_2ed7fb82795c",
+          "text": "北极星",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_6f1bac4792ee",
+          "text": "方舟",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_63c378943187",
+          "text": "麒麟",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_4cb9b5e9203c",
+          "text": "天幕",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_defc41238f40",
+          "text": "盘古",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_3a20e22b32a6",
+          "text": "玄武",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_a0fd183784f6",
+          "text": "昆仑",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_0ac254d92da5",
+          "text": "流星",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_a0e030c50f3d",
+          "text": "代号零号",
+          "lang": "zh",
+          "origin": "synthetic",
+          "subtype": "codename"
+        },
+        {
+          "entity_id": "project_706192c38df9",
+          "text": "Project Phoenix",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_999d880e42b0",
+          "text": "Project Orion",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_d4a14d3508b7",
+          "text": "Project Horizon",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_1b6da92b3d61",
+          "text": "Project DeepBlue",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_288dcf96b3e7",
+          "text": "Privacy Gate",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_66039ff887eb",
+          "text": "SmartHome",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_373d4ca8f2e2",
+          "text": "NextGen Inference",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_81b0ede0384a",
+          "text": "Project Apollo",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_7bbd36664d8d",
+          "text": "Project Manhattan",
+          "lang": "en",
+          "origin": "public",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_6cc1587ade9c",
+          "text": "Project Zero",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "formal_name"
+        },
+        {
+          "entity_id": "project_fbb8b1dfa589",
+          "text": "Atlas",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_ab049601e259",
+          "text": "Bluebird",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_6bccbe5db82e",
+          "text": "Polaris",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_48a562ba1ef1",
+          "text": "Ark",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_35219ee9cfc0",
+          "text": "Titan",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_acd75e11ca2a",
+          "text": "Skyline",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_41c388e39a36",
+          "text": "Genesis",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_9e2140aa91b6",
+          "text": "Mercury",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_f8ba2cc7cd8b",
+          "text": "Aurora",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "project_46d1d88d6bdf",
+          "text": "Eclipse",
+          "lang": "en",
+          "origin": "synthetic",
+          "subtype": "codename",
+          "ambiguous": true
+        }
+      ]
+    },
+    "product": {
+      "prompts": {
+        "zh": [
+          "产品名称",
+          "软件产品名"
+        ],
+        "en": [
+          "product name",
+          "software product name"
+        ]
+      },
+      "entries": [
+        {
+          "entity_id": "product_14197cc511de",
+          "text": "微信",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_86c73bdbde13",
+          "text": "支付宝",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_8947f2e25f3d",
+          "text": "鸿蒙",
+          "lang": "zh",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "product_1471eb3fc0d3",
+          "text": "飞书",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_83cf9cc03af4",
+          "text": "钉钉",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_b9ac67222742",
+          "text": "豆包",
+          "lang": "zh",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "product_32f38e5ae93c",
+          "text": "通义千问",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_d06b5cc43f0c",
+          "text": "文心一言",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_12eff6cdec19",
+          "text": "百度地图",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_9237b5a8774f",
+          "text": "腾讯会议",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_04b5bfbd6262",
+          "text": "网易云音乐",
+          "lang": "zh",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_487e5076bc73",
+          "text": "灵犀助手",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_92a225199f87",
+          "text": "云舟浏览器",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_cc5bdad44932",
+          "text": "星河数据库",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_0e62abae3915",
+          "text": "天枢服务器",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_d3520054935a",
+          "text": "明镜安全平台",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_9d8f217f9484",
+          "text": "启明智能终端",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_2d7ee81c6b9c",
+          "text": "青鸟笔记",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_ee8446827ee8",
+          "text": "远山操作系统",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_167712bc00dc",
+          "text": "玄武防火墙",
+          "lang": "zh",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_d4b389934e65",
+          "text": "ChatGPT",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_a2e6b98ff9ec",
+          "text": "Windows",
+          "lang": "en",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "product_f337c5fa7022",
+          "text": "Android",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_a2e8d0e1bc0c",
+          "text": "Slack",
+          "lang": "en",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "product_acf29eb10f9c",
+          "text": "Microsoft Word",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_37338c9dfb46",
+          "text": "Gemini",
+          "lang": "en",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "product_38c88de04cfd",
+          "text": "Claude",
+          "lang": "en",
+          "origin": "public",
+          "ambiguous": true
+        },
+        {
+          "entity_id": "product_170845bf57b0",
+          "text": "Photoshop",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_cdd60fe1e9b5",
+          "text": "iPhone",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_6d027062b656",
+          "text": "GitHub Copilot",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_a59b7c3bb215",
+          "text": "Visual Studio Code",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_a2bb9183978b",
+          "text": "Docker Desktop",
+          "lang": "en",
+          "origin": "public"
+        },
+        {
+          "entity_id": "product_c56b0120787d",
+          "text": "NovaDesk",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_044e21bcd81f",
+          "text": "CloudPilot",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_678f4bb0375a",
+          "text": "AtlasDB",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_60c7950fe02e",
+          "text": "TitanServer",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_421fdfc44f34",
+          "text": "ShieldX",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_b36fa17c7ce5",
+          "text": "Nexora One",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_f6fc489d87ec",
+          "text": "Bluebird Notes",
+          "lang": "en",
+          "origin": "synthetic"
+        },
+        {
+          "entity_id": "product_b2015134ba6b",
+          "text": "Aurora Studio",
+          "lang": "en",
+          "origin": "synthetic"
+        }
+      ]
+    }
+  }
+}

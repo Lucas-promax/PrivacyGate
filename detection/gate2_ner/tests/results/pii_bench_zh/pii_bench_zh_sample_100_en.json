@@ -1,0 +1,3576 @@
+{
+  "dataset": "pii_bench_zh.jsonl",
+  "device": "gpu:0",
+  "min_confidence": 0.5,
+  "sample_count": 100,
+  "sample_seed": 42,
+  "metrics": {
+    "address": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 30,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "bank_card": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 18,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "email": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 20,
+      "precision": 1.0,
+      "recall": 0.16666666666666666,
+      "f1": 0.2857142857142857
+    },
+    "id_number": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 34,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "license_plate": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 8,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "passport": {
+      "tp": 5,
+      "fp": 3,
+      "fn": 5,
+      "precision": 0.625,
+      "recall": 0.5,
+      "f1": 0.5555555555555556
+    },
+    "person": {
+      "tp": 101,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9901960784313726,
+      "recall": 0.9805825242718447,
+      "f1": 0.9853658536585366
+    },
+    "phone": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 76,
+      "precision": 1.0,
+      "recall": 0.0379746835443038,
+      "f1": 0.07317073170731707
+    },
+    "micro": {
+      "tp": 113,
+      "fp": 6,
+      "fn": 193,
+      "precision": 0.9495798319327731,
+      "recall": 0.369281045751634,
+      "f1": 0.5317647058823529
+    }
+  },
+  "samples": [
+    {
+      "id": "zh_000912",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.998743904600417,
+          "text": "阎思远",
+          "exact_match": true
+        },
+        {
+          "entity_type": "email",
+          "start": 47,
+          "end": 64,
+          "confidence": 0.52253430275589,
+          "text": "leilin_52@163.com",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "阎思远",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "320105198411108509",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "17997184285",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        },
+        {
+          "text": "leilin_52@163.com",
+          "type": "email",
+          "start": 47,
+          "end": 64
+        },
+        {
+          "text": "浙江省杭州市西湖区滨河路909号10栋2433室",
+          "type": "address",
+          "start": 67,
+          "end": 91
+        }
+      ]
+    },
+    {
+      "id": "zh_000204",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9657458084203796,
+          "text": "徐丽",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "徐丽",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "16979729659",
+          "type": "phone",
+          "start": 10,
+          "end": 21
+        },
+        {
+          "text": "lizhou@foxmail.com",
+          "type": "email",
+          "start": 22,
+          "end": 40
+        }
+      ]
+    },
+    {
+      "id": "zh_002253",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9976673601346029,
+          "text": "李博文",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "李博文",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "6225688373965242",
+          "type": "bank_card",
+          "start": 11,
+          "end": 27
+        }
+      ]
+    },
+    {
+      "id": "zh_002006",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9996382904700454,
+          "text": "许天佑",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "许天佑",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "510105196107122572",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "14933011184",
+          "type": "phone",
+          "start": 34,
+          "end": 45
+        }
+      ]
+    },
+    {
+      "id": "zh_001828",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 20,
+          "end": 22,
+          "confidence": 0.9967726919143587,
+          "text": "黄伟",
+          "exact_match": true
+        },
+        {
+          "entity_type": "address",
+          "start": 35,
+          "end": 44,
+          "confidence": 0.6329049337648485,
+          "text": "浙江省杭州市拱墅区",
+          "exact_match": false
+        }
+      ],
+      "gold": [
+        {
+          "text": "黄伟",
+          "type": "person",
+          "start": 20,
+          "end": 22
+        },
+        {
+          "text": "19614452996",
+          "type": "phone",
+          "start": 23,
+          "end": 34
+        },
+        {
+          "text": "浙江省杭州市拱墅区幸福路320号9栋939室",
+          "type": "address",
+          "start": 35,
+          "end": 57
+        }
+      ]
+    },
+    {
+      "id": "zh_001143",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9941446557736668,
+          "text": "叶勇",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 16,
+          "end": 19,
+          "confidence": 0.9941565017059162,
+          "text": "邓玉兰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "叶勇",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "17112303885",
+          "type": "phone",
+          "start": 3,
+          "end": 14
+        },
+        {
+          "text": "邓玉兰",
+          "type": "person",
+          "start": 16,
+          "end": 19
+        },
+        {
+          "text": "19681193978",
+          "type": "phone",
+          "start": 20,
+          "end": 31
+        }
+      ]
+    },
+    {
+      "id": "zh_000839",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9992291583999915,
+          "text": "吴大伟",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "吴大伟",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "6225681964630044",
+          "type": "bank_card",
+          "start": 11,
+          "end": 27
+        }
+      ]
+    },
+    {
+      "id": "zh_004467",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9994366962466863,
+          "text": "李秀兰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "李秀兰",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "310101197412259753",
+          "type": "id_number",
+          "start": 10,
+          "end": 28
+        },
+        {
+          "text": "6217006209434109",
+          "type": "bank_card",
+          "start": 33,
+          "end": 49
+        }
+      ]
+    },
+    {
+      "id": "zh_000712",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9956036349172983,
+          "text": "赵伟",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "赵伟",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "6221553161177683",
+          "type": "bank_card",
+          "start": 10,
+          "end": 26
+        }
+      ]
+    },
+    {
+      "id": "zh_004837",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9988470404895722,
+          "text": "吴秀珍",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "吴秀珍",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "6226303562559165",
+          "type": "bank_card",
+          "start": 10,
+          "end": 26
+        },
+        {
+          "text": "15434967097",
+          "type": "phone",
+          "start": 30,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "id": "zh_003456",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9975853429752348,
+          "text": "谢超",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "谢超",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "G01429503",
+          "type": "passport",
+          "start": 8,
+          "end": 17
+        }
+      ]
+    },
+    {
+      "id": "zh_000260",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9997019378255132,
+          "text": "彭秀珍",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "彭秀珍",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "330108197906142668",
+          "type": "id_number",
+          "start": 10,
+          "end": 28
+        },
+        {
+          "text": "6226306884578318",
+          "type": "bank_card",
+          "start": 33,
+          "end": 49
+        }
+      ]
+    },
+    {
+      "id": "zh_000244",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 7,
+          "confidence": 0.9994343661839622,
+          "text": "彭浩然",
+          "exact_match": true
+        },
+        {
+          "entity_type": "email",
+          "start": 25,
+          "end": 46,
+          "confidence": 0.569445507463243,
+          "text": "guojie362@foxmail.com",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "彭浩然",
+          "type": "person",
+          "start": 4,
+          "end": 7
+        },
+        {
+          "text": "17392053021",
+          "type": "phone",
+          "start": 10,
+          "end": 21
+        },
+        {
+          "text": "guojie362@foxmail.com",
+          "type": "email",
+          "start": 25,
+          "end": 46
+        }
+      ]
+    },
+    {
+      "id": "zh_000767",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9987318326643546,
+          "text": "李平",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "李平",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "42010319920714724X",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "6226893766046551",
+          "type": "bank_card",
+          "start": 34,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "id": "zh_001791",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 33,
+          "end": 36,
+          "confidence": 0.9984071512666048,
+          "text": "蔡志强",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "浙江省杭州市上城区光明路234号20栋1154室",
+          "type": "address",
+          "start": 5,
+          "end": 29
+        },
+        {
+          "text": "蔡志强",
+          "type": "person",
+          "start": 33,
+          "end": 36
+        },
+        {
+          "text": "17594038955",
+          "type": "phone",
+          "start": 37,
+          "end": 48
+        }
+      ]
+    },
+    {
+      "id": "zh_001905",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9992548209761445,
+          "text": "曾梦瑶",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "曾梦瑶",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "320102196112040278",
+          "type": "id_number",
+          "start": 8,
+          "end": 26
+        },
+        {
+          "text": "19260261186",
+          "type": "phone",
+          "start": 31,
+          "end": 42
+        }
+      ]
+    },
+    {
+      "id": "zh_004139",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9985537564077518,
+          "text": "蔡志强",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "蔡志强",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "14115676238",
+          "type": "phone",
+          "start": 8,
+          "end": 19
+        },
+        {
+          "text": "mingjing545@sina.com",
+          "type": "email",
+          "start": 22,
+          "end": 42
+        }
+      ]
+    },
+    {
+      "id": "zh_004931",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9989015466329647,
+          "text": "谢玉兰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "谢玉兰",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "330109197209226993",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "16805610621",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        },
+        {
+          "text": "xiamin429@aliyun.com",
+          "type": "email",
+          "start": 47,
+          "end": 67
+        },
+        {
+          "text": "广东省广州市越秀区文化路796号18栋998室",
+          "type": "address",
+          "start": 70,
+          "end": 93
+        }
+      ]
+    },
+    {
+      "id": "zh_000217",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9996873956097332,
+          "text": "张建军",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "张建军",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "440103199505051645",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "17405720259",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        },
+        {
+          "text": "liufang_83@outlook.com",
+          "type": "email",
+          "start": 47,
+          "end": 69
+        },
+        {
+          "text": "上海市上海市虹口区花园路539号8栋854室",
+          "type": "address",
+          "start": 72,
+          "end": 94
+        }
+      ]
+    },
+    {
+      "id": "zh_004597",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9949377620096165,
+          "text": "陈超",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "陈超",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "6225885686314683",
+          "type": "bank_card",
+          "start": 10,
+          "end": 26
+        }
+      ]
+    },
+    {
+      "id": "zh_001628",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.999790798615976,
+          "text": "林志远",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "林志远",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "湖北省武汉市江岸区复兴路494号26栋1092室",
+          "type": "address",
+          "start": 9,
+          "end": 33
+        }
+      ]
+    },
+    {
+      "id": "zh_004464",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.790988591949418,
+          "text": "邓子轩",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "邓子轩",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "18154099229",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "huwei@aliyun.com",
+          "type": "email",
+          "start": 23,
+          "end": 39
+        }
+      ]
+    },
+    {
+      "id": "zh_003436",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.997791616708092,
+          "text": "薛敏",
+          "exact_match": true
+        },
+        {
+          "entity_type": "passport",
+          "start": 8,
+          "end": 17,
+          "confidence": 0.5664552082691898,
+          "text": "G04773503",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "薛敏",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "G04773503",
+          "type": "passport",
+          "start": 8,
+          "end": 17
+        }
+      ]
+    },
+    {
+      "id": "zh_001805",
+      "predictions": [
+        {
+          "entity_type": "passport",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.8657785141565455,
+          "text": "XXX",
+          "exact_match": false
+        },
+        {
+          "entity_type": "person",
+          "start": 9,
+          "end": 11,
+          "confidence": 0.9992335686018095,
+          "text": "董静",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "董静",
+          "type": "person",
+          "start": 9,
+          "end": 11
+        },
+        {
+          "text": "320102198711160780",
+          "type": "id_number",
+          "start": 16,
+          "end": 34
+        },
+        {
+          "text": "16080492932",
+          "type": "phone",
+          "start": 39,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "id": "zh_003679",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9994861410331737,
+          "text": "萧静",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "萧静",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "上海市上海市静安区人民路863号22栋2379室",
+          "type": "address",
+          "start": 8,
+          "end": 32
+        }
+      ]
+    },
+    {
+      "id": "zh_004827",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.999205687286846,
+          "text": "萧婷婷",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "萧婷婷",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "330109197901055211",
+          "type": "id_number",
+          "start": 8,
+          "end": 26
+        },
+        {
+          "text": "15538832219",
+          "type": "phone",
+          "start": 31,
+          "end": 42
+        }
+      ]
+    },
+    {
+      "id": "zh_002278",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9807520895438842,
+          "text": "周雅琴",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "周雅琴",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "6226689975261581",
+          "type": "bank_card",
+          "start": 9,
+          "end": 25
+        },
+        {
+          "text": "16898916831",
+          "type": "phone",
+          "start": 30,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "id": "zh_000053",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.9995540251601227,
+          "text": "马天佑",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "马天佑",
+          "type": "person",
+          "start": 3,
+          "end": 6
+        },
+        {
+          "text": "420102197410263603",
+          "type": "id_number",
+          "start": 10,
+          "end": 28
+        },
+        {
+          "text": "6225880640909748",
+          "type": "bank_card",
+          "start": 33,
+          "end": 49
+        }
+      ]
+    },
+    {
+      "id": "zh_001307",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 4,
+          "confidence": 0.9987185980298108,
+          "text": "王霞",
+          "exact_match": true
+        },
+        {
+          "entity_type": "passport",
+          "start": 8,
+          "end": 17,
+          "confidence": 0.738610402822161,
+          "text": "E26643223",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "王霞",
+          "type": "person",
+          "start": 2,
+          "end": 4
+        },
+        {
+          "text": "E26643223",
+          "type": "passport",
+          "start": 8,
+          "end": 17
+        },
+        {
+          "text": "17461212898",
+          "type": "phone",
+          "start": 22,
+          "end": 33
+        }
+      ]
+    },
+    {
+      "id": "zh_003462",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 7,
+          "confidence": 0.9987536955128036,
+          "text": "罗杰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "罗杰",
+          "type": "person",
+          "start": 5,
+          "end": 7
+        },
+        {
+          "text": "E46989847",
+          "type": "passport",
+          "start": 11,
+          "end": 20
+        },
+        {
+          "text": "18384395372",
+          "type": "phone",
+          "start": 23,
+          "end": 34
+        }
+      ]
+    },
+    {
+      "id": "zh_002787",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 4,
+          "confidence": 0.996589552763055,
+          "text": "林娟",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "林娟",
+          "type": "person",
+          "start": 2,
+          "end": 4
+        },
+        {
+          "text": "330106196110186246",
+          "type": "id_number",
+          "start": 15,
+          "end": 33
+        },
+        {
+          "text": "18105045961",
+          "type": "phone",
+          "start": 38,
+          "end": 49
+        },
+        {
+          "text": "chaoguo_13@outlook.com",
+          "type": "email",
+          "start": 52,
+          "end": 74
+        },
+        {
+          "text": "河南省郑州市管城区创业路796号17栋952室",
+          "type": "address",
+          "start": 78,
+          "end": 101
+        }
+      ]
+    },
+    {
+      "id": "zh_002276",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9993437284630424,
+          "text": "谢艳",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "谢艳",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "浙江省杭州市西湖区文化路668号1栋715室",
+          "type": "address",
+          "start": 8,
+          "end": 30
+        }
+      ]
+    },
+    {
+      "id": "zh_001273",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9963984193647661,
+          "text": "胡诗涵",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 17,
+          "end": 19,
+          "confidence": 0.9912686514464184,
+          "text": "徐敏",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "胡诗涵",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "16503619202",
+          "type": "phone",
+          "start": 4,
+          "end": 15
+        },
+        {
+          "text": "徐敏",
+          "type": "person",
+          "start": 17,
+          "end": 19
+        },
+        {
+          "text": "18599919387",
+          "type": "phone",
+          "start": 20,
+          "end": 31
+        }
+      ]
+    },
+    {
+      "id": "zh_001763",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 7,
+          "confidence": 0.9988320817612788,
+          "text": "郑超",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "郑超",
+          "type": "person",
+          "start": 5,
+          "end": 7
+        },
+        {
+          "text": "310104198509083882",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "17437714034",
+          "type": "phone",
+          "start": 32,
+          "end": 43
+        },
+        {
+          "text": "guona_53@outlook.com",
+          "type": "email",
+          "start": 46,
+          "end": 66
+        },
+        {
+          "text": "福建省福州市晋安区光明路30号1栋1046室",
+          "type": "address",
+          "start": 69,
+          "end": 91
+        }
+      ]
+    },
+    {
+      "id": "zh_002757",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9990426796723533,
+          "text": "贾建国",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 17,
+          "end": 20,
+          "confidence": 0.9993553393382228,
+          "text": "胡建国",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "贾建国",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "16287117165",
+          "type": "phone",
+          "start": 4,
+          "end": 15
+        },
+        {
+          "text": "胡建国",
+          "type": "person",
+          "start": 17,
+          "end": 20
+        },
+        {
+          "text": "19359553945",
+          "type": "phone",
+          "start": 21,
+          "end": 32
+        }
+      ]
+    },
+    {
+      "id": "zh_000837",
+      "predictions": [
+        {
+          "entity_type": "passport",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.7021349011911937,
+          "text": "XXX",
+          "exact_match": false
+        },
+        {
+          "entity_type": "person",
+          "start": 9,
+          "end": 12,
+          "confidence": 0.9995252425276142,
+          "text": "朱嘉琪",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "朱嘉琪",
+          "type": "person",
+          "start": 9,
+          "end": 12
+        },
+        {
+          "text": "320102198301154134",
+          "type": "id_number",
+          "start": 17,
+          "end": 35
+        },
+        {
+          "text": "15975954508",
+          "type": "phone",
+          "start": 40,
+          "end": 51
+        }
+      ]
+    },
+    {
+      "id": "zh_000759",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 5,
+          "confidence": 0.9992016228393439,
+          "text": "蒋玉兰",
+          "exact_match": true
+        },
+        {
+          "entity_type": "passport",
+          "start": 9,
+          "end": 18,
+          "confidence": 0.5960461387549145,
+          "text": "E83333939",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "蒋玉兰",
+          "type": "person",
+          "start": 2,
+          "end": 5
+        },
+        {
+          "text": "E83333939",
+          "type": "passport",
+          "start": 9,
+          "end": 18
+        },
+        {
+          "text": "15786543627",
+          "type": "phone",
+          "start": 23,
+          "end": 34
+        }
+      ]
+    },
+    {
+      "id": "zh_003112",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9981659124351339,
+          "text": "韩强",
+          "exact_match": true
+        },
+        {
+          "entity_type": "email",
+          "start": 25,
+          "end": 47,
+          "confidence": 0.8270712176627448,
+          "text": "hehuang_28@foxmail.com",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "韩强",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "13542118895",
+          "type": "phone",
+          "start": 8,
+          "end": 19
+        },
+        {
+          "text": "hehuang_28@foxmail.com",
+          "type": "email",
+          "start": 25,
+          "end": 47
+        }
+      ]
+    },
+    {
+      "id": "zh_000792",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 20,
+          "end": 22,
+          "confidence": 0.9982729153095988,
+          "text": "林敏",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "林敏",
+          "type": "person",
+          "start": 20,
+          "end": 22
+        },
+        {
+          "text": "17100900404",
+          "type": "phone",
+          "start": 23,
+          "end": 34
+        },
+        {
+          "text": "湖北省武汉市汉阳区南京路100号2栋1608室",
+          "type": "address",
+          "start": 35,
+          "end": 58
+        }
+      ]
+    },
+    {
+      "id": "zh_002940",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 7,
+          "confidence": 0.9985685706283753,
+          "text": "谢晓明",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "谢晓明",
+          "type": "person",
+          "start": 4,
+          "end": 7
+        },
+        {
+          "text": "420106200411123346",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "6222024514951498",
+          "type": "bank_card",
+          "start": 35,
+          "end": 51
+        }
+      ]
+    },
+    {
+      "id": "zh_002817",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9937475572808552,
+          "text": "赵梓涵",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "赵梓涵",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "13054402776",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "liuhuang@163.com",
+          "type": "email",
+          "start": 23,
+          "end": 39
+        }
+      ]
+    },
+    {
+      "id": "zh_004945",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9996963368901817,
+          "text": "吴诗涵",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "吴诗涵",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "广东省广州市天河区复兴路858号22栋2244室",
+          "type": "address",
+          "start": 9,
+          "end": 33
+        }
+      ]
+    },
+    {
+      "id": "zh_002166",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9985182409983722,
+          "text": "沈玉兰",
+          "exact_match": true
+        },
+        {
+          "entity_type": "passport",
+          "start": 12,
+          "end": 21,
+          "confidence": 0.6305049674737901,
+          "text": "G07169448",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "沈玉兰",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "G07169448",
+          "type": "passport",
+          "start": 12,
+          "end": 21
+        },
+        {
+          "text": "18144000407",
+          "type": "phone",
+          "start": 24,
+          "end": 35
+        }
+      ]
+    },
+    {
+      "id": "zh_000355",
+      "predictions": [],
+      "gold": [
+        {
+          "text": "唐子轩",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "19275208854",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "pingwei_83@126.com",
+          "type": "email",
+          "start": 23,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "id": "zh_003763",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 6,
+          "confidence": 0.9982868024626157,
+          "text": "李霞",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "李霞",
+          "type": "person",
+          "start": 4,
+          "end": 6
+        },
+        {
+          "text": "18209776631",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "北京市北京市朝阳区学院路343号7栋415室",
+          "type": "address",
+          "start": 28,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "id": "zh_004392",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 7,
+          "confidence": 0.9988106032227186,
+          "text": "谢雨桐",
+          "exact_match": true
+        },
+        {
+          "entity_type": "email",
+          "start": 25,
+          "end": 44,
+          "confidence": 0.6700086413502824,
+          "text": "minfang261@sina.com",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "谢雨桐",
+          "type": "person",
+          "start": 4,
+          "end": 7
+        },
+        {
+          "text": "18328371587",
+          "type": "phone",
+          "start": 10,
+          "end": 21
+        },
+        {
+          "text": "minfang261@sina.com",
+          "type": "email",
+          "start": 25,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "zh_001022",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 7,
+          "confidence": 0.9966187382587322,
+          "text": "丁刚",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "丁刚",
+          "type": "person",
+          "start": 5,
+          "end": 7
+        },
+        {
+          "text": "510107197804266616",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "14987698936",
+          "type": "phone",
+          "start": 32,
+          "end": 43
+        }
+      ]
+    },
+    {
+      "id": "zh_003100",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9986614296509799,
+          "text": "黄欣怡",
+          "exact_match": true
+        },
+        {
+          "entity_type": "license_plate",
+          "start": 12,
+          "end": 21,
+          "confidence": 0.7848925560252695,
+          "text": "G50897754",
+          "exact_match": false
+        },
+        {
+          "entity_type": "passport",
+          "start": 12,
+          "end": 21,
+          "confidence": 0.880422328701286,
+          "text": "G50897754",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "黄欣怡",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "G50897754",
+          "type": "passport",
+          "start": 12,
+          "end": 21
+        },
+        {
+          "text": "16281570662",
+          "type": "phone",
+          "start": 24,
+          "end": 35
+        }
+      ]
+    },
+    {
+      "id": "zh_000645",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.997944595434781,
+          "text": "邓俊杰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "邓俊杰",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "川ZX7Q43",
+          "type": "license_plate",
+          "start": 7,
+          "end": 14
+        }
+      ]
+    },
+    {
+      "id": "zh_004522",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.8445375253171505,
+          "text": "袁超",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "袁超",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "辽XWLF8M",
+          "type": "license_plate",
+          "start": 6,
+          "end": 13
+        }
+      ]
+    },
+    {
+      "id": "zh_002401",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 6,
+          "end": 8,
+          "confidence": 0.9989611003220205,
+          "text": "何超",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "何超",
+          "type": "person",
+          "start": 6,
+          "end": 8
+        },
+        {
+          "text": "G88937707",
+          "type": "passport",
+          "start": 11,
+          "end": 20
+        }
+      ]
+    },
+    {
+      "id": "zh_002962",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9968218176021537,
+          "text": "朱桂英",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 17,
+          "end": 19,
+          "confidence": 0.9946555856431019,
+          "text": "朱杰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "朱桂英",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "14702899666",
+          "type": "phone",
+          "start": 4,
+          "end": 15
+        },
+        {
+          "text": "朱杰",
+          "type": "person",
+          "start": 17,
+          "end": 19
+        },
+        {
+          "text": "17685843116",
+          "type": "phone",
+          "start": 20,
+          "end": 31
+        }
+      ]
+    },
+    {
+      "id": "zh_004729",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 5,
+          "confidence": 0.9997387100562349,
+          "text": "贾建军",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "贾建军",
+          "type": "person",
+          "start": 2,
+          "end": 5
+        },
+        {
+          "text": "330108199804187274",
+          "type": "id_number",
+          "start": 10,
+          "end": 28
+        },
+        {
+          "text": "18771086694",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "zh_001575",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 7,
+          "confidence": 0.9994256712903962,
+          "text": "周桂英",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "周桂英",
+          "type": "person",
+          "start": 4,
+          "end": 7
+        },
+        {
+          "text": "浙W2DH9E",
+          "type": "license_plate",
+          "start": 11,
+          "end": 18
+        },
+        {
+          "text": "18589136829",
+          "type": "phone",
+          "start": 22,
+          "end": 33
+        }
+      ]
+    },
+    {
+      "id": "zh_000569",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 5,
+          "confidence": 0.9992923742288333,
+          "text": "张梓涵",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "张梓涵",
+          "type": "person",
+          "start": 2,
+          "end": 5
+        },
+        {
+          "text": "32010219620621016X",
+          "type": "id_number",
+          "start": 16,
+          "end": 34
+        },
+        {
+          "text": "13716445561",
+          "type": "phone",
+          "start": 39,
+          "end": 50
+        },
+        {
+          "text": "nagang628@gmail.com",
+          "type": "email",
+          "start": 53,
+          "end": 72
+        },
+        {
+          "text": "湖南省长沙市开福区复兴路870号21栋598室",
+          "type": "address",
+          "start": 76,
+          "end": 99
+        }
+      ]
+    },
+    {
+      "id": "zh_000375",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9995277468373835,
+          "text": "黄建华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "黄建华",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "330108198007154707",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "13028427624",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        },
+        {
+          "text": "leigang_24@yeah.net",
+          "type": "email",
+          "start": 47,
+          "end": 66
+        },
+        {
+          "text": "福建省福州市马尾区迎宾路586号16栋2050室",
+          "type": "address",
+          "start": 69,
+          "end": 93
+        }
+      ]
+    },
+    {
+      "id": "zh_001866",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9865379344693714,
+          "text": "谢华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "谢华",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "6226686881559031",
+          "type": "bank_card",
+          "start": 8,
+          "end": 24
+        },
+        {
+          "text": "13819695448",
+          "type": "phone",
+          "start": 29,
+          "end": 40
+        }
+      ]
+    },
+    {
+      "id": "zh_002370",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 5,
+          "confidence": 0.999803910221118,
+          "text": "马建华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "马建华",
+          "type": "person",
+          "start": 2,
+          "end": 5
+        },
+        {
+          "text": "42010219740422777X",
+          "type": "id_number",
+          "start": 10,
+          "end": 28
+        },
+        {
+          "text": "18318798976",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "zh_000653",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9989996047118943,
+          "text": "黄秀英",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "黄秀英",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "330108200012023218",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "13843905529",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        },
+        {
+          "text": "qianghua15@foxmail.com",
+          "type": "email",
+          "start": 47,
+          "end": 69
+        },
+        {
+          "text": "福建省福州市长乐区中山路67号7栋2155室",
+          "type": "address",
+          "start": 72,
+          "end": 94
+        }
+      ]
+    },
+    {
+      "id": "zh_001907",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9810762522009924,
+          "text": "蒋子墨",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "蒋子墨",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "吉EY6IGG",
+          "type": "license_plate",
+          "start": 7,
+          "end": 14
+        }
+      ]
+    },
+    {
+      "id": "zh_000827",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9978275164976935,
+          "text": "郭华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "郭华",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "浙江省杭州市滨江区南京路173号8栋2499室",
+          "type": "address",
+          "start": 4,
+          "end": 27
+        },
+        {
+          "text": "18898306503",
+          "type": "phone",
+          "start": 30,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "id": "zh_003113",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9965659301922507,
+          "text": "曾桂英",
+          "exact_match": true
+        },
+        {
+          "entity_type": "phone",
+          "start": 11,
+          "end": 22,
+          "confidence": 0.6837546594596233,
+          "text": "13733666481",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "曾桂英",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "13733666481",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "浙江省杭州市上城区人民路224号26栋1946室",
+          "type": "address",
+          "start": 27,
+          "end": 51
+        }
+      ]
+    },
+    {
+      "id": "zh_002277",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 6,
+          "confidence": 0.9917342729348171,
+          "text": "徐霞",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "徐霞",
+          "type": "person",
+          "start": 4,
+          "end": 6
+        },
+        {
+          "text": "17235777414",
+          "type": "phone",
+          "start": 9,
+          "end": 20
+        },
+        {
+          "text": "zhangqiang483@outlook.com",
+          "type": "email",
+          "start": 24,
+          "end": 49
+        }
+      ]
+    },
+    {
+      "id": "zh_003714",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 6,
+          "confidence": 0.9978238824422192,
+          "text": "卢平",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "卢平",
+          "type": "person",
+          "start": 4,
+          "end": 6
+        },
+        {
+          "text": "510105198902073780",
+          "type": "id_number",
+          "start": 10,
+          "end": 28
+        },
+        {
+          "text": "6222025529927771",
+          "type": "bank_card",
+          "start": 34,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "id": "zh_002988",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.998566128457469,
+          "text": "萧建华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "萧建华",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "330108199403084004",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "13842296651",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "zh_001332",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9995701148307745,
+          "text": "傅洋",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "傅洋",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "330108196204233237",
+          "type": "id_number",
+          "start": 9,
+          "end": 27
+        },
+        {
+          "text": "6226898933486498",
+          "type": "bank_card",
+          "start": 32,
+          "end": 48
+        }
+      ]
+    },
+    {
+      "id": "zh_003032",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.987097052545316,
+          "text": "王艳",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "王艳",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "6228487113180024",
+          "type": "bank_card",
+          "start": 10,
+          "end": 26
+        }
+      ]
+    },
+    {
+      "id": "zh_002910",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 6,
+          "confidence": 0.9980594742128446,
+          "text": "梁敏",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "梁敏",
+          "type": "person",
+          "start": 4,
+          "end": 6
+        },
+        {
+          "text": "19490487359",
+          "type": "phone",
+          "start": 9,
+          "end": 20
+        },
+        {
+          "text": "gangqiang280@outlook.com",
+          "type": "email",
+          "start": 24,
+          "end": 48
+        }
+      ]
+    },
+    {
+      "id": "zh_001716",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9929593015114264,
+          "text": "何华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "何华",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "6225685279111103",
+          "type": "bank_card",
+          "start": 10,
+          "end": 26
+        }
+      ]
+    },
+    {
+      "id": "zh_002187",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 4,
+          "end": 7,
+          "confidence": 0.9990422026430466,
+          "text": "马欣怡",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "马欣怡",
+          "type": "person",
+          "start": 4,
+          "end": 7
+        },
+        {
+          "text": "17504389641",
+          "type": "phone",
+          "start": 10,
+          "end": 21
+        },
+        {
+          "text": "jieguo_15@foxmail.com",
+          "type": "email",
+          "start": 25,
+          "end": 46
+        }
+      ]
+    },
+    {
+      "id": "zh_000584",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9995478763912047,
+          "text": "曾建国",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "曾建国",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "440103197904025939",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "17591679541",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        },
+        {
+          "text": "wanggang@yeah.net",
+          "type": "email",
+          "start": 47,
+          "end": 64
+        },
+        {
+          "text": "福建省福州市台江区滨河路990号10栋2387室",
+          "type": "address",
+          "start": 67,
+          "end": 91
+        }
+      ]
+    },
+    {
+      "id": "zh_004990",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 32,
+          "end": 35,
+          "confidence": 0.9992452493949102,
+          "text": "孙建华",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "北京市北京市丰台区建国路521号6栋2294室",
+          "type": "address",
+          "start": 5,
+          "end": 28
+        },
+        {
+          "text": "孙建华",
+          "type": "person",
+          "start": 32,
+          "end": 35
+        },
+        {
+          "text": "16238856566",
+          "type": "phone",
+          "start": 36,
+          "end": 47
+        }
+      ]
+    },
+    {
+      "id": "zh_001401",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.6013939235725729,
+          "text": "许文的",
+          "exact_match": false
+        }
+      ],
+      "gold": [
+        {
+          "text": "许文",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "310107199102032921",
+          "type": "id_number",
+          "start": 7,
+          "end": 25
+        },
+        {
+          "text": "17212684856",
+          "type": "phone",
+          "start": 30,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "id": "zh_004375",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9998836550376922,
+          "text": "张建军",
+          "exact_match": true
+        },
+        {
+          "entity_type": "phone",
+          "start": 32,
+          "end": 43,
+          "confidence": 0.5691646394575471,
+          "text": "18706198780",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "张建军",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "上海市上海市长宁区文化路957号27栋1923室",
+          "type": "address",
+          "start": 5,
+          "end": 29
+        },
+        {
+          "text": "18706198780",
+          "type": "phone",
+          "start": 32,
+          "end": 43
+        }
+      ]
+    },
+    {
+      "id": "zh_002005",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 20,
+          "end": 22,
+          "confidence": 0.9963749965839952,
+          "text": "郭娜",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "郭娜",
+          "type": "person",
+          "start": 20,
+          "end": 22
+        },
+        {
+          "text": "13672466390",
+          "type": "phone",
+          "start": 23,
+          "end": 34
+        },
+        {
+          "text": "广东省深圳市福田区人民路264号8栋328室",
+          "type": "address",
+          "start": 35,
+          "end": 57
+        }
+      ]
+    },
+    {
+      "id": "zh_001338",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9862398659982432,
+          "text": "丁勇",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 16,
+          "end": 19,
+          "confidence": 0.9954031997170745,
+          "text": "彭雅琴",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "丁勇",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "18273186830",
+          "type": "phone",
+          "start": 3,
+          "end": 14
+        },
+        {
+          "text": "彭雅琴",
+          "type": "person",
+          "start": 16,
+          "end": 19
+        },
+        {
+          "text": "14915854233",
+          "type": "phone",
+          "start": 20,
+          "end": 31
+        }
+      ]
+    },
+    {
+      "id": "zh_003786",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.999300956985099,
+          "text": "林杰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "林杰",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "310105197112253953",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "14634528043",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "zh_003108",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 32,
+          "end": 34,
+          "confidence": 0.9974452670382981,
+          "text": "唐霞",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "山东省济南市长清区复兴路255号16栋616室",
+          "type": "address",
+          "start": 5,
+          "end": 28
+        },
+        {
+          "text": "唐霞",
+          "type": "person",
+          "start": 32,
+          "end": 34
+        },
+        {
+          "text": "18590125996",
+          "type": "phone",
+          "start": 35,
+          "end": 46
+        }
+      ]
+    },
+    {
+      "id": "zh_002211",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9894319984954159,
+          "text": "郑俊杰",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "郑俊杰",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "13640787048",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "zhaoyang210@sina.com",
+          "type": "email",
+          "start": 23,
+          "end": 43
+        }
+      ]
+    },
+    {
+      "id": "zh_004562",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 20,
+          "end": 23,
+          "confidence": 0.997645005205058,
+          "text": "胡梦瑶",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "胡梦瑶",
+          "type": "person",
+          "start": 20,
+          "end": 23
+        },
+        {
+          "text": "19715303763",
+          "type": "phone",
+          "start": 24,
+          "end": 35
+        },
+        {
+          "text": "福建省福州市鼓楼区复兴路997号9栋2171室",
+          "type": "address",
+          "start": 36,
+          "end": 59
+        }
+      ]
+    },
+    {
+      "id": "zh_001799",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9967712288264607,
+          "text": "宋艳",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "宋艳",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "110101199309022143",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "6222022156038718",
+          "type": "bank_card",
+          "start": 34,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "id": "zh_002656",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9922137768963069,
+          "text": "董浩然",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "董浩然",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "16775500535",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "pinglei_17@sina.com",
+          "type": "email",
+          "start": 23,
+          "end": 42
+        }
+      ]
+    },
+    {
+      "id": "zh_000458",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 3,
+          "confidence": 0.9993967108863018,
+          "text": "彭欣怡",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "彭欣怡",
+          "type": "person",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "text": "440106199608219163",
+          "type": "id_number",
+          "start": 12,
+          "end": 30
+        },
+        {
+          "text": "6226896361863718",
+          "type": "bank_card",
+          "start": 35,
+          "end": 51
+        }
+      ]
+    },
+    {
+      "id": "zh_001876",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9996919867327847,
+          "text": "彭静",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "彭静",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "上海市上海市浦东新区创业路862号7栋810室",
+          "type": "address",
+          "start": 8,
+          "end": 31
+        }
+      ]
+    },
+    {
+      "id": "zh_000262",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 33,
+          "end": 36,
+          "confidence": 0.9967596645232106,
+          "text": "冯雨桐",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "四川省成都市金牛区文化路168号23栋1697室",
+          "type": "address",
+          "start": 5,
+          "end": 29
+        },
+        {
+          "text": "冯雨桐",
+          "type": "person",
+          "start": 33,
+          "end": 36
+        },
+        {
+          "text": "19634163894",
+          "type": "phone",
+          "start": 37,
+          "end": 48
+        }
+      ]
+    },
+    {
+      "id": "zh_002584",
+      "predictions": [
+        {
+          "entity_type": "passport",
+          "start": 3,
+          "end": 6,
+          "confidence": 0.6310496284477978,
+          "text": "XXX",
+          "exact_match": false
+        },
+        {
+          "entity_type": "person",
+          "start": 9,
+          "end": 12,
+          "confidence": 0.9990517076917769,
+          "text": "赵梦瑶",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "赵梦瑶",
+          "type": "person",
+          "start": 9,
+          "end": 12
+        },
+        {
+          "text": "310105197511052956",
+          "type": "id_number",
+          "start": 17,
+          "end": 35
+        },
+        {
+          "text": "13997711801",
+          "type": "phone",
+          "start": 40,
+          "end": 51
+        }
+      ]
+    },
+    {
+      "id": "zh_003286",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 8,
+          "confidence": 0.9989506033885789,
+          "text": "苏晓明",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 23,
+          "end": 26,
+          "confidence": 0.9990955768274077,
+          "text": "丁小红",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "苏晓明",
+          "type": "person",
+          "start": 5,
+          "end": 8
+        },
+        {
+          "text": "15901292992",
+          "type": "phone",
+          "start": 11,
+          "end": 22
+        },
+        {
+          "text": "丁小红",
+          "type": "person",
+          "start": 23,
+          "end": 26
+        },
+        {
+          "text": "17201337045",
+          "type": "phone",
+          "start": 29,
+          "end": 40
+        }
+      ]
+    },
+    {
+      "id": "zh_002193",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 2,
+          "end": 5,
+          "confidence": 0.9994746514408774,
+          "text": "周欣怡",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "周欣怡",
+          "type": "person",
+          "start": 2,
+          "end": 5
+        },
+        {
+          "text": "440105198301057664",
+          "type": "id_number",
+          "start": 16,
+          "end": 34
+        },
+        {
+          "text": "16944735341",
+          "type": "phone",
+          "start": 39,
+          "end": 50
+        },
+        {
+          "text": "weilin@sina.com",
+          "type": "email",
+          "start": 53,
+          "end": 68
+        },
+        {
+          "text": "广东省广州市越秀区解放路847号17栋1867室",
+          "type": "address",
+          "start": 72,
+          "end": 96
+        }
+      ]
+    },
+    {
+      "id": "zh_000542",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 7,
+          "confidence": 0.9967000005220683,
+          "text": "曾娜",
+          "exact_match": true
+        },
+        {
+          "entity_type": "person",
+          "start": 22,
+          "end": 24,
+          "confidence": 0.9973087008057533,
+          "text": "马勇",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "曾娜",
+          "type": "person",
+          "start": 5,
+          "end": 7
+        },
+        {
+          "text": "14711332288",
+          "type": "phone",
+          "start": 10,
+          "end": 21
+        },
+        {
+          "text": "马勇",
+          "type": "person",
+          "start": 22,
+          "end": 24
+        },
+        {
+          "text": "18985725459",
+          "type": "phone",
+          "start": 27,
+          "end": 38
+        }
+      ]
+    },
+    {
+      "id": "zh_001728",
+      "predictions": [],
+      "gold": [
+        {
+          "text": "陕K6ZYOW",
+          "type": "license_plate",
+          "start": 4,
+          "end": 11
+        },
+        {
+          "text": "16541802882",
+          "type": "phone",
+          "start": 18,
+          "end": 29
+        }
+      ]
+    },
+    {
+      "id": "zh_004646",
+      "predictions": [],
+      "gold": [
+        {
+          "text": "浙FGY8ZD",
+          "type": "license_plate",
+          "start": 4,
+          "end": 11
+        },
+        {
+          "text": "16253613818",
+          "type": "phone",
+          "start": 18,
+          "end": 29
+        }
+      ]
+    },
+    {
+      "id": "zh_002577",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 20,
+          "end": 22,
+          "confidence": 0.998557379156054,
+          "text": "张伟",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "张伟",
+          "type": "person",
+          "start": 20,
+          "end": 22
+        },
+        {
+          "text": "14519067244",
+          "type": "phone",
+          "start": 23,
+          "end": 34
+        },
+        {
+          "text": "四川省成都市武侯区创业路829号16栋2085室",
+          "type": "address",
+          "start": 35,
+          "end": 59
+        }
+      ]
+    },
+    {
+      "id": "zh_001741",
+      "predictions": [],
+      "gold": [
+        {
+          "text": "闽SVXXBV",
+          "type": "license_plate",
+          "start": 4,
+          "end": 11
+        },
+        {
+          "text": "15362917148",
+          "type": "phone",
+          "start": 18,
+          "end": 29
+        }
+      ]
+    },
+    {
+      "id": "zh_004089",
+      "predictions": [],
+      "gold": [
+        {
+          "text": "赣ABGK4H",
+          "type": "license_plate",
+          "start": 4,
+          "end": 11
+        },
+        {
+          "text": "16209840270",
+          "type": "phone",
+          "start": 18,
+          "end": 29
+        }
+      ]
+    },
+    {
+      "id": "zh_003241",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 0,
+          "end": 2,
+          "confidence": 0.9973389922542708,
+          "text": "贾霞",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "贾霞",
+          "type": "person",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "text": "310104197601106034",
+          "type": "id_number",
+          "start": 7,
+          "end": 25
+        },
+        {
+          "text": "14035777931",
+          "type": "phone",
+          "start": 30,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "id": "zh_003758",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 7,
+          "confidence": 0.998932761949618,
+          "text": "彭霞",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "彭霞",
+          "type": "person",
+          "start": 5,
+          "end": 7
+        },
+        {
+          "text": "420106199212131954",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "19201306533",
+          "type": "phone",
+          "start": 32,
+          "end": 43
+        },
+        {
+          "text": "xulin615@aliyun.com",
+          "type": "email",
+          "start": 46,
+          "end": 65
+        },
+        {
+          "text": "上海市上海市浦东新区迎宾路387号13栋1367室",
+          "type": "address",
+          "start": 68,
+          "end": 93
+        }
+      ]
+    },
+    {
+      "id": "zh_001170",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 3,
+          "end": 5,
+          "confidence": 0.9997666016334534,
+          "text": "于平",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "于平",
+          "type": "person",
+          "start": 3,
+          "end": 5
+        },
+        {
+          "text": "420103198004095537",
+          "type": "id_number",
+          "start": 11,
+          "end": 29
+        },
+        {
+          "text": "13069836923",
+          "type": "phone",
+          "start": 33,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "zh_002169",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 5,
+          "end": 7,
+          "confidence": 0.9951021738819605,
+          "text": "魏明",
+          "exact_match": true
+        },
+        {
+          "entity_type": "phone",
+          "start": 10,
+          "end": 21,
+          "confidence": 0.7789596205670968,
+          "text": "18710539259",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "魏明",
+          "type": "person",
+          "start": 5,
+          "end": 7
+        },
+        {
+          "text": "18710539259",
+          "type": "phone",
+          "start": 10,
+          "end": 21
+        },
+        {
+          "text": "北京市北京市西城区复兴路471号4栋2387室",
+          "type": "address",
+          "start": 26,
+          "end": 49
+        }
+      ]
+    },
+    {
+      "id": "zh_002020",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 6,
+          "end": 9,
+          "confidence": 0.9991136861941996,
+          "text": "萧梦瑶",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "萧梦瑶",
+          "type": "person",
+          "start": 6,
+          "end": 9
+        },
+        {
+          "text": "E42116220",
+          "type": "passport",
+          "start": 12,
+          "end": 21
+        }
+      ]
+    },
+    {
+      "id": "zh_004598",
+      "predictions": [
+        {
+          "entity_type": "person",
+          "start": 6,
+          "end": 9,
+          "confidence": 0.9995883505267358,
+          "text": "胡思远",
+          "exact_match": true
+        }
+      ],
+      "gold": [
+        {
+          "text": "胡思远",
+          "type": "person",
+          "start": 6,
+          "end": 9
+        },
+        {
+          "text": "E18112464",
+          "type": "passport",
+          "start": 12,
+          "end": 21
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "person name": "person",
+    "mobile phone number": "phone",
+    "national ID number": "id_number",
+    "address": "address",
+    "email address": "email",
+    "bank card number": "bank_card",
+    "passport number": "passport",
+    "license plate number": "license_plate"
+  }
+}

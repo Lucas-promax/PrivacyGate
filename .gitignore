@@ -5,8 +5,9 @@ __pycache__/
 .pytest_cache/
 MiniAgent/.miniagent/settings.json
 MiniAgent/.miniagent/sessions/
-/docs
+/docs/*
 /AGENT.md
+/temp
 
 # workspace for agent
 workspace1
@@ -19,6 +20,15 @@ workspace1
 !/models/infer_uie_taskflow.py
 !/models/uie_device.py
 
-#datasets
-/dataset/*
-!/dataset/download_pii_bench_zh.py
+# datasets
+/datasets/*
+!/datasets/download_pii_bench_zh.py
+!/datasets/download_redacbench.py
+!/datasets/download_b2nerd.py
+!/datasets/B2NERD/
+/datasets/B2NERD/train/
+!/datasets/PrivacyNER-Bench/
+
+# Reproducible local training data and checkpoints
+/train/train_uie/data/**/*.jsonl
+/train/train_uie/checkpoint/

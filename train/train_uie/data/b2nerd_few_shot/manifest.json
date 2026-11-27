@@ -1,0 +1,219 @@
+{
+  "seed": 42,
+  "max_seq_length": 160,
+  "splits": {
+    "train": {
+      "records": 128,
+      "unique_texts": 95,
+      "sha256": "bb0e6f417e53b6a7c9b221519103f7f0462a57b92c058c4e95c31e59e12cd5fd",
+      "groups": {
+        "en/location": {
+          "negative": 3,
+          "positive": 5
+        },
+        "en/organization": {
+          "positive": 5,
+          "negative": 3
+        },
+        "zh/person": {
+          "positive": 5,
+          "negative": 3
+        },
+        "zh/creative_work": {
+          "positive": 5,
+          "negative": 3
+        },
+        "en/vehicle_brand": {
+          "negative": 3,
+          "positive": 5
+        },
+        "zh/product": {
+          "negative": 3,
+          "positive": 5
+        },
+        "en/event": {
+          "negative": 3,
+          "positive": 5
+        },
+        "zh/brand": {
+          "positive": 5,
+          "negative": 3
+        },
+        "en/product": {
+          "positive": 5,
+          "negative": 3
+        },
+        "en/disease": {
+          "positive": 5,
+          "negative": 3
+        },
+        "zh/disease": {
+          "negative": 3,
+          "positive": 5
+        },
+        "en/creative_work": {
+          "negative": 3,
+          "positive": 5
+        },
+        "zh/location": {
+          "positive": 5,
+          "negative": 3
+        },
+        "en/person": {
+          "positive": 5,
+          "negative": 3
+        },
+        "zh/medication": {
+          "negative": 3,
+          "positive": 5
+        },
+        "zh/organization": {
+          "positive": 5,
+          "negative": 3
+        }
+      }
+    },
+    "dev": {
+      "records": 240,
+      "unique_texts": 182,
+      "sha256": "854ca8af8a77c995dda6c416677f7a0ecd351659f0094fc20a05d1f0295970af",
+      "groups": {
+        "en/location": {
+          "negative": 5,
+          "positive": 10
+        },
+        "zh/disease": {
+          "positive": 10,
+          "negative": 5
+        },
+        "en/product": {
+          "positive": 10,
+          "negative": 5
+        },
+        "zh/medication": {
+          "positive": 10,
+          "negative": 5
+        },
+        "en/disease": {
+          "positive": 10,
+          "negative": 5
+        },
+        "en/vehicle_brand": {
+          "positive": 10,
+          "negative": 5
+        },
+        "zh/person": {
+          "positive": 10,
+          "negative": 5
+        },
+        "zh/creative_work": {
+          "negative": 5,
+          "positive": 10
+        },
+        "en/event": {
+          "positive": 10,
+          "negative": 5
+        },
+        "zh/brand": {
+          "negative": 5,
+          "positive": 10
+        },
+        "zh/location": {
+          "positive": 10,
+          "negative": 5
+        },
+        "zh/organization": {
+          "negative": 5,
+          "positive": 10
+        },
+        "en/creative_work": {
+          "positive": 10,
+          "negative": 5
+        },
+        "zh/product": {
+          "positive": 10,
+          "negative": 5
+        },
+        "en/person": {
+          "negative": 5,
+          "positive": 10
+        },
+        "en/organization": {
+          "positive": 10,
+          "negative": 5
+        }
+      }
+    },
+    "test": {
+      "records": 480,
+      "unique_texts": 383,
+      "sha256": "84b750dc8f5c75f3b0895030da768d6a3a571309225baab4a4caf49816173e0c",
+      "groups": {
+        "en/event": {
+          "negative": 10,
+          "positive": 20
+        },
+        "zh/location": {
+          "positive": 20,
+          "negative": 10
+        },
+        "zh/disease": {
+          "positive": 20,
+          "negative": 10
+        },
+        "zh/product": {
+          "negative": 10,
+          "positive": 20
+        },
+        "en/product": {
+          "negative": 10,
+          "positive": 20
+        },
+        "en/creative_work": {
+          "negative": 10,
+          "positive": 20
+        },
+        "en/person": {
+          "positive": 20,
+          "negative": 10
+        },
+        "en/disease": {
+          "negative": 10,
+          "positive": 20
+        },
+        "zh/brand": {
+          "positive": 20,
+          "negative": 10
+        },
+        "zh/person": {
+          "positive": 20,
+          "negative": 10
+        },
+        "en/location": {
+          "positive": 20,
+          "negative": 10
+        },
+        "en/organization": {
+          "positive": 20,
+          "negative": 10
+        },
+        "zh/creative_work": {
+          "positive": 20,
+          "negative": 10
+        },
+        "zh/medication": {
+          "positive": 20,
+          "negative": 10
+        },
+        "zh/organization": {
+          "negative": 10,
+          "positive": 20
+        },
+        "en/vehicle_brand": {
+          "positive": 20,
+          "negative": 10
+        }
+      }
+    }
+  }
+}

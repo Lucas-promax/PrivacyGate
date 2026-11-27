@@ -1,0 +1,1597 @@
+{
+  "NER_en/ACE 2004/train.json": {
+    "sample_count": 1193,
+    "labels": {
+      "general mention of geo-political entity": 1289,
+      "general mention of location -> facility": 386,
+      "general mention of location -> others": 374,
+      "general mention of organization": 925,
+      "general mention of person": 2170,
+      "general mention of vehicle": 162,
+      "general mention of weapon": 80
+    },
+    "spans_by_label": {
+      "general mention of geo-political entity": {
+        "provided": 1289
+      },
+      "general mention of location -> facility": {
+        "provided": 386
+      },
+      "general mention of location -> others": {
+        "provided": 374
+      },
+      "general mention of organization": {
+        "provided": 925
+      },
+      "general mention of person": {
+        "provided": 2170
+      },
+      "general mention of vehicle": {
+        "provided": 162
+      },
+      "general mention of weapon": {
+        "provided": 80
+      }
+    }
+  },
+  "NER_en/ACE 2005/train.json": {
+    "sample_count": 1433,
+    "labels": {
+      "general mention of geo-political entity": 1288,
+      "general mention of location -> facility": 472,
+      "general mention of location -> others": 412,
+      "general mention of organization": 923,
+      "general mention of person": 2732,
+      "general mention of vehicle": 285,
+      "general mention of weapon": 288
+    },
+    "spans_by_label": {
+      "general mention of geo-political entity": {
+        "provided": 1288
+      },
+      "general mention of location -> facility": {
+        "provided": 472
+      },
+      "general mention of location -> others": {
+        "provided": 412
+      },
+      "general mention of organization": {
+        "provided": 923
+      },
+      "general mention of person": {
+        "provided": 2732
+      },
+      "general mention of vehicle": {
+        "provided": 285
+      },
+      "general mention of weapon": {
+        "provided": 288
+      }
+    }
+  },
+  "NER_en/AnatEM/train.json": {
+    "sample_count": 480,
+    "labels": {
+      "anatomy": 771
+    },
+    "spans_by_label": {
+      "anatomy": {
+        "provided": 771
+      }
+    }
+  },
+  "NER_en/Broad Tweet Corpus/train.json": {
+    "sample_count": 855,
+    "labels": {
+      "location": 532,
+      "organization": 511,
+      "person": 570
+    },
+    "spans_by_label": {
+      "location": {
+        "provided": 532
+      },
+      "organization": {
+        "provided": 511
+      },
+      "person": {
+        "provided": 570
+      }
+    }
+  },
+  "NER_en/CoNLL 2003/train.json": {
+    "sample_count": 1069,
+    "labels": {
+      "location": 687,
+      "miscellaneous": 511,
+      "organization": 601,
+      "person": 678
+    },
+    "spans_by_label": {
+      "location": {
+        "provided": 687
+      },
+      "miscellaneous": {
+        "provided": 511
+      },
+      "organization": {
+        "provided": 601
+      },
+      "person": {
+        "provided": 678
+      }
+    }
+  },
+  "NER_en/FabNER/train.json": {
+    "sample_count": 1741,
+    "labels": {
+      "application domain": 454,
+      "biomedical term": 41,
+      "engineering material": 1621,
+      "machine or equipment": 492,
+      "manufacturing concept or principle": 2814,
+      "manufacturing process": 1317,
+      "manufacturing standard": 19,
+      "manufacturing technology": 296,
+      "mechanical property": 770,
+      "process evaluation technique": 522,
+      "process parameter": 634
+    },
+    "spans_by_label": {
+      "application domain": {
+        "provided": 454
+      },
+      "biomedical term": {
+        "provided": 41
+      },
+      "engineering material": {
+        "provided": 1621
+      },
+      "machine or equipment": {
+        "provided": 492
+      },
+      "manufacturing concept or principle": {
+        "provided": 2814
+      },
+      "manufacturing process": {
+        "provided": 1317
+      },
+      "manufacturing standard": {
+        "provided": 19
+      },
+      "manufacturing technology": {
+        "provided": 296
+      },
+      "mechanical property": {
+        "provided": 770
+      },
+      "process evaluation technique": {
+        "provided": 522
+      },
+      "process parameter": {
+        "provided": 634
+      }
+    }
+  },
+  "NER_en/FindVehicle/train.json": {
+    "sample_count": 2591,
+    "labels": {
+      "brand of vehicle": 1100,
+      "color of vehicle": 1391,
+      "orientation of vehicle": 595,
+      "position of vehicle": 782,
+      "product name -> MPV": 147,
+      "product name -> SUV": 439,
+      "product name -> bus": 82,
+      "product name -> coupe": 166,
+      "product name -> estate car": 111,
+      "product name -> hatchback": 295,
+      "product name -> motorcycle": 422,
+      "product name -> roadster": 90,
+      "product name -> sedan": 505,
+      "product name -> sports car": 259,
+      "product name -> truck": 154,
+      "product name -> van": 121,
+      "product name -> vintage car": 264,
+      "vehicle model": 1100,
+      "vehicle range": 60,
+      "vehicle type": 301,
+      "vehicle velocity": 765
+    },
+    "spans_by_label": {
+      "brand of vehicle": {
+        "provided": 1100
+      },
+      "color of vehicle": {
+        "provided": 1391
+      },
+      "orientation of vehicle": {
+        "provided": 595
+      },
+      "position of vehicle": {
+        "provided": 782
+      },
+      "product name -> MPV": {
+        "provided": 147
+      },
+      "product name -> SUV": {
+        "provided": 439
+      },
+      "product name -> bus": {
+        "provided": 82
+      },
+      "product name -> coupe": {
+        "provided": 166
+      },
+      "product name -> estate car": {
+        "provided": 111
+      },
+      "product name -> hatchback": {
+        "provided": 295
+      },
+      "product name -> motorcycle": {
+        "provided": 422
+      },
+      "product name -> roadster": {
+        "provided": 90
+      },
+      "product name -> sedan": {
+        "provided": 505
+      },
+      "product name -> sports car": {
+        "provided": 259
+      },
+      "product name -> truck": {
+        "provided": 154
+      },
+      "product name -> van": {
+        "provided": 121
+      },
+      "product name -> vintage car": {
+        "provided": 264
+      },
+      "vehicle model": {
+        "provided": 1100
+      },
+      "vehicle range": {
+        "provided": 60
+      },
+      "vehicle type": {
+        "provided": 301
+      },
+      "vehicle velocity": {
+        "provided": 765
+      }
+    }
+  },
+  "NER_en/GENIA_NER/train.json": {
+    "sample_count": 1281,
+    "labels": {
+      "DNA": 830,
+      "RNA": 227,
+      "biological molecules": 2321,
+      "cell line": 565,
+      "cell type": 666
+    },
+    "spans_by_label": {
+      "DNA": {
+        "provided": 830
+      },
+      "RNA": {
+        "provided": 227
+      },
+      "biological molecules": {
+        "provided": 2321
+      },
+      "cell line": {
+        "provided": 565
+      },
+      "cell type": {
+        "provided": 666
+      }
+    }
+  },
+  "NER_en/HarveyNER/train.json": {
+    "sample_count": 405,
+    "labels": {
+      "exact location": 187,
+      "geographical area": 197,
+      "river": 47,
+      "road": 67
+    },
+    "spans_by_label": {
+      "exact location": {
+        "provided": 187
+      },
+      "geographical area": {
+        "provided": 197
+      },
+      "river": {
+        "provided": 47
+      },
+      "road": {
+        "provided": 67
+      }
+    }
+  },
+  "NER_en/MultiNERD/train.json": {
+    "sample_count": 4659,
+    "labels": {
+      "animal": 533,
+      "astronomical object": 537,
+      "creative work -> media contents": 428,
+      "disease": 521,
+      "event name -> geographical phenomenon": 22,
+      "event name -> others": 421,
+      "food items": 599,
+      "location": 853,
+      "microorganism": 54,
+      "mythical figure": 224,
+      "organization": 541,
+      "person": 833,
+      "plant": 601,
+      "product name -> vehicle": 173,
+      "technological instrument": 143,
+      "well-defined time interval": 433
+    },
+    "spans_by_label": {
+      "animal": {
+        "provided": 533
+      },
+      "astronomical object": {
+        "provided": 537
+      },
+      "creative work -> media contents": {
+        "provided": 428
+      },
+      "disease": {
+        "provided": 521
+      },
+      "event name -> geographical phenomenon": {
+        "provided": 22
+      },
+      "event name -> others": {
+        "provided": 421
+      },
+      "food items": {
+        "provided": 599
+      },
+      "location": {
+        "provided": 853
+      },
+      "microorganism": {
+        "provided": 54
+      },
+      "mythical figure": {
+        "provided": 224
+      },
+      "organization": {
+        "provided": 541
+      },
+      "person": {
+        "provided": 833
+      },
+      "plant": {
+        "provided": 601
+      },
+      "product name -> vehicle": {
+        "provided": 173
+      },
+      "technological instrument": {
+        "provided": 143
+      },
+      "well-defined time interval": {
+        "provided": 433
+      }
+    }
+  },
+  "NER_en/Ontonotes/train.json": {
+    "sample_count": 4343,
+    "labels": {
+      "cardinal number": 1056,
+      "creative work": 433,
+      "date or period": 1618,
+      "event name": 363,
+      "geo-political entity": 1900,
+      "language": 116,
+      "legal document": 159,
+      "location (without geo-political entity)": 499,
+      "location -> facility": 396,
+      "measurement quantity": 325,
+      "monetary amount (with unit)": 607,
+      "nationalities or political group": 930,
+      "ordinal number": 508,
+      "organization (without political group)": 1604,
+      "percentage (with %)": 578,
+      "person": 1603,
+      "product name": 286,
+      "sub-day time expression": 443
+    },
+    "spans_by_label": {
+      "cardinal number": {
+        "provided": 1056
+      },
+      "creative work": {
+        "provided": 433
+      },
+      "date or period": {
+        "provided": 1618
+      },
+      "event name": {
+        "provided": 363
+      },
+      "geo-political entity": {
+        "provided": 1900
+      },
+      "language": {
+        "provided": 116
+      },
+      "legal document": {
+        "provided": 159
+      },
+      "location (without geo-political entity)": {
+        "provided": 499
+      },
+      "location -> facility": {
+        "provided": 396
+      },
+      "measurement quantity": {
+        "provided": 325
+      },
+      "monetary amount (with unit)": {
+        "provided": 607
+      },
+      "nationalities or political group": {
+        "provided": 930
+      },
+      "ordinal number": {
+        "provided": 508
+      },
+      "organization (without political group)": {
+        "provided": 1604
+      },
+      "percentage (with %)": {
+        "provided": 578
+      },
+      "person": {
+        "provided": 1603
+      },
+      "product name": {
+        "provided": 286
+      },
+      "sub-day time expression": {
+        "provided": 443
+      }
+    }
+  },
+  "NER_en/PolyglotNER/train.json": {
+    "sample_count": 0,
+    "labels": {},
+    "spans_by_label": {}
+  },
+  "NER_en/TweetNER7/train.json": {
+    "sample_count": 1325,
+    "labels": {
+      "creative work": 527,
+      "event or activity name": 613,
+      "location": 559,
+      "organization -> corporation": 577,
+      "organization -> group or band": 710,
+      "person": 1213
+    },
+    "spans_by_label": {
+      "creative work": {
+        "provided": 526,
+        "invalid": 1
+      },
+      "event or activity name": {
+        "provided": 612,
+        "invalid": 1
+      },
+      "location": {
+        "provided": 559
+      },
+      "organization -> corporation": {
+        "provided": 576,
+        "invalid": 1
+      },
+      "organization -> group or band": {
+        "provided": 709,
+        "invalid": 1
+      },
+      "person": {
+        "provided": 1212,
+        "invalid": 1
+      }
+    }
+  },
+  "NER_en/WikiANN en/train.json": {
+    "sample_count": 856,
+    "labels": {
+      "location": 513,
+      "person": 510
+    },
+    "spans_by_label": {
+      "location": {
+        "provided": 513
+      },
+      "person": {
+        "provided": 510
+      }
+    }
+  },
+  "NER_en/WikiNeural/train.json": {
+    "sample_count": 1140,
+    "labels": {
+      "location": 666,
+      "organization": 490,
+      "person": 579
+    },
+    "spans_by_label": {
+      "location": {
+        "provided": 666
+      },
+      "organization": {
+        "provided": 490
+      },
+      "person": {
+        "provided": 579
+      }
+    }
+  },
+  "NER_en/bc2gm/train.json": {
+    "sample_count": 480,
+    "labels": {
+      "gene": 953
+    },
+    "spans_by_label": {
+      "gene": {
+        "provided": 953
+      }
+    }
+  },
+  "NER_en/bc4chemd/train.json": {
+    "sample_count": 480,
+    "labels": {
+      "chemical": 838
+    },
+    "spans_by_label": {
+      "chemical": {
+        "provided": 838
+      }
+    }
+  },
+  "NER_en/bc5cdr/train.json": {
+    "sample_count": 592,
+    "labels": {
+      "chemical": 737,
+      "disease": 636
+    },
+    "spans_by_label": {
+      "chemical": {
+        "provided": 737
+      },
+      "disease": {
+        "provided": 636
+      }
+    }
+  },
+  "NER_en/ncbi/train.json": {
+    "sample_count": 480,
+    "labels": {
+      "disease name": 697
+    },
+    "spans_by_label": {
+      "disease name": {
+        "provided": 697
+      }
+    }
+  },
+  "NER_zh/Boson/train.json": {
+    "sample_count": 876,
+    "labels": {
+      "人名": 1297,
+      "地名或地理政治实体(非标准)": 1457,
+      "时间相关表述": 1742,
+      "组织机构名->公司": 840,
+      "组织机构名->其它(非标准)": 1020
+    },
+    "spans_by_label": {
+      "人名": {
+        "recovered": 854,
+        "ambiguous_surface": 443
+      },
+      "地名或地理政治实体(非标准)": {
+        "ambiguous_surface": 580,
+        "recovered": 877
+      },
+      "时间相关表述": {
+        "ambiguous_surface": 236,
+        "recovered": 1506
+      },
+      "组织机构名->公司": {
+        "recovered": 560,
+        "ambiguous_surface": 280
+      },
+      "组织机构名->其它(非标准)": {
+        "ambiguous_surface": 290,
+        "recovered": 730
+      }
+    }
+  },
+  "NER_zh/CCKS2017/train.json": {
+    "sample_count": 505,
+    "labels": {
+      "医学检查项目": 3561,
+      "治疗措施(含药物)": 1174,
+      "疾病诊断": 944,
+      "症状或体征": 2373,
+      "身体部位": 3487
+    },
+    "spans_by_label": {
+      "医学检查项目": {
+        "recovered": 2874,
+        "ambiguous_surface": 687
+      },
+      "治疗措施(含药物)": {
+        "recovered": 1128,
+        "ambiguous_surface": 46
+      },
+      "疾病诊断": {
+        "recovered": 708,
+        "ambiguous_surface": 236
+      },
+      "症状或体征": {
+        "recovered": 1991,
+        "ambiguous_surface": 382
+      },
+      "身体部位": {
+        "recovered": 2639,
+        "ambiguous_surface": 848
+      }
+    }
+  },
+  "NER_zh/CCKS2018/train.json": {
+    "sample_count": 213,
+    "labels": {
+      "医学检查项目": 1746,
+      "治疗措施(含药物)": 288,
+      "疾病诊断": 222,
+      "症状或体征": 1260,
+      "身体部位": 1860
+    },
+    "spans_by_label": {
+      "医学检查项目": {
+        "ambiguous_surface": 327,
+        "recovered": 1419
+      },
+      "治疗措施(含药物)": {
+        "recovered": 273,
+        "ambiguous_surface": 15
+      },
+      "疾病诊断": {
+        "recovered": 185,
+        "ambiguous_surface": 37
+      },
+      "症状或体征": {
+        "ambiguous_surface": 230,
+        "recovered": 1030
+      },
+      "身体部位": {
+        "recovered": 1378,
+        "ambiguous_surface": 482
+      }
+    }
+  },
+  "NER_zh/CCKS2019/train.json": {
+    "sample_count": 422,
+    "labels": {
+      "医学检查项目->实验室检验项目": 534,
+      "医学检查项目->影像检查": 411,
+      "治疗措施->手术": 401,
+      "疾病诊断": 1516,
+      "药物名": 707,
+      "解剖部位": 2514
+    },
+    "spans_by_label": {
+      "医学检查项目->实验室检验项目": {
+        "ambiguous_surface": 87,
+        "recovered": 447
+      },
+      "医学检查项目->影像检查": {
+        "recovered": 324,
+        "ambiguous_surface": 87
+      },
+      "治疗措施->手术": {
+        "recovered": 382,
+        "ambiguous_surface": 19
+      },
+      "疾病诊断": {
+        "recovered": 1254,
+        "ambiguous_surface": 262
+      },
+      "药物名": {
+        "recovered": 610,
+        "ambiguous_surface": 97
+      },
+      "解剖部位": {
+        "ambiguous_surface": 1032,
+        "recovered": 1482
+      }
+    }
+  },
+  "NER_zh/CCKS2020/train.json": {
+    "sample_count": 461,
+    "labels": {
+      "医学检查项目->实验室检验项目": 426,
+      "医学检查项目->影像检查": 392,
+      "治疗措施->手术": 349,
+      "疾病诊断": 1443,
+      "药物名": 1100,
+      "解剖部位": 2124
+    },
+    "spans_by_label": {
+      "医学检查项目->实验室检验项目": {
+        "ambiguous_surface": 119,
+        "recovered": 307
+      },
+      "医学检查项目->影像检查": {
+        "recovered": 311,
+        "ambiguous_surface": 81
+      },
+      "治疗措施->手术": {
+        "recovered": 334,
+        "ambiguous_surface": 15
+      },
+      "疾病诊断": {
+        "recovered": 1086,
+        "ambiguous_surface": 357
+      },
+      "药物名": {
+        "recovered": 873,
+        "ambiguous_surface": 227
+      },
+      "解剖部位": {
+        "recovered": 1132,
+        "ambiguous_surface": 992
+      }
+    }
+  },
+  "NER_zh/MSRA/train.json": {
+    "sample_count": 867,
+    "labels": {
+      "人名": 591,
+      "地名或地理政治实体": 882,
+      "组织机构名": 652
+    },
+    "spans_by_label": {
+      "人名": {
+        "recovered": 561,
+        "ambiguous_surface": 30
+      },
+      "地名或地理政治实体": {
+        "ambiguous_surface": 167,
+        "recovered": 715
+      },
+      "组织机构名": {
+        "ambiguous_surface": 48,
+        "recovered": 604
+      }
+    }
+  },
+  "NER_zh/Microbiota/train.json": {
+    "sample_count": 71,
+    "labels": {
+      "地名或地理政治实体": 5,
+      "微生物名": 10,
+      "生化成分": 19,
+      "疾病诊断": 28,
+      "细胞类型": 6
+    },
+    "spans_by_label": {
+      "地名或地理政治实体": {
+        "recovered": 5
+      },
+      "微生物名": {
+        "recovered": 9,
+        "ambiguous_surface": 1
+      },
+      "生化成分": {
+        "recovered": 16,
+        "ambiguous_surface": 3
+      },
+      "疾病诊断": {
+        "recovered": 24,
+        "ambiguous_surface": 4
+      },
+      "细胞类型": {
+        "recovered": 6
+      }
+    }
+  },
+  "NER_zh/Taobao/train.json": {
+    "sample_count": 982,
+    "labels": {
+      "产品型号": 637,
+      "其它": 775,
+      "品牌名": 738,
+      "商品名": 2713
+    },
+    "spans_by_label": {
+      "产品型号": {
+        "recovered": 616,
+        "ambiguous_surface": 21
+      },
+      "其它": {
+        "recovered": 735,
+        "ambiguous_surface": 40
+      },
+      "品牌名": {
+        "recovered": 723,
+        "ambiguous_surface": 15
+      },
+      "商品名": {
+        "recovered": 2429,
+        "ambiguous_surface": 284
+      }
+    }
+  },
+  "NER_zh/bank/train.json": {
+    "sample_count": 1224,
+    "labels": {
+      "产品名->金融产品": 531,
+      "形容词评价": 700,
+      "组织机构名->银行": 468,
+      "金融术语": 585
+    },
+    "spans_by_label": {
+      "产品名->金融产品": {
+        "ambiguous_surface": 43,
+        "recovered": 488
+      },
+      "形容词评价": {
+        "recovered": 666,
+        "ambiguous_surface": 34
+      },
+      "组织机构名->银行": {
+        "recovered": 451,
+        "ambiguous_surface": 17
+      },
+      "金融术语": {
+        "recovered": 538,
+        "ambiguous_surface": 47
+      }
+    }
+  },
+  "NER_zh/chineseliterature-ner/train.json": {
+    "sample_count": 1675,
+    "labels": {
+      "人物": 2996,
+      "地点的名称或泛称": 1745,
+      "度量": 641,
+      "抽象概念": 622,
+      "时间状语": 966,
+      "物品的名称或泛称": 3040,
+      "组织机构的名称或泛称": 626
+    },
+    "spans_by_label": {
+      "人物": {
+        "recovered": 2467,
+        "ambiguous_surface": 529
+      },
+      "地点的名称或泛称": {
+        "recovered": 1564,
+        "ambiguous_surface": 181
+      },
+      "度量": {
+        "recovered": 613,
+        "ambiguous_surface": 28
+      },
+      "抽象概念": {
+        "recovered": 579,
+        "ambiguous_surface": 43
+      },
+      "时间状语": {
+        "recovered": 942,
+        "ambiguous_surface": 24
+      },
+      "物品的名称或泛称": {
+        "recovered": 2672,
+        "ambiguous_surface": 368
+      },
+      "组织机构的名称或泛称": {
+        "recovered": 562,
+        "ambiguous_surface": 64
+      }
+    }
+  },
+  "NER_zh/finance-sina/train.json": {
+    "sample_count": 664,
+    "labels": {
+      "人名": 377,
+      "地点(不带地理政治实体)": 115,
+      "地理政治实体": 665,
+      "组织机构名": 377
+    },
+    "spans_by_label": {
+      "人名": {
+        "recovered": 362,
+        "ambiguous_surface": 15
+      },
+      "地点(不带地理政治实体)": {
+        "recovered": 94,
+        "ambiguous_surface": 21
+      },
+      "地理政治实体": {
+        "ambiguous_surface": 131,
+        "recovered": 534
+      },
+      "组织机构名": {
+        "recovered": 347,
+        "ambiguous_surface": 30
+      }
+    }
+  },
+  "NER_zh/gaiic2022/train.json": {
+    "sample_count": 2061,
+    "labels": {
+      "产品产地": 94,
+      "产品使用场所": 1155,
+      "产品功能描述": 3279,
+      "产品名->待售产品": 6800,
+      "产品名->相关产品": 1446,
+      "产品图案": 309,
+      "产品型号编号": 967,
+      "产品外形描述": 2448,
+      "产品服务描述": 129,
+      "产品材料类型": 565,
+      "产品款式": 974,
+      "产品用途": 1804,
+      "产品系列名": 329,
+      "产品规格尺寸": 2353,
+      "产品配件": 766,
+      "产品配置参数": 322,
+      "人群类别": 791,
+      "品牌名": 2373,
+      "手机型号": 884,
+      "教育相关实体": 713,
+      "时间相关信息": 90,
+      "电脑硬件规格": 55,
+      "颜色": 931
+    },
+    "spans_by_label": {
+      "产品产地": {
+        "recovered": 87,
+        "ambiguous_surface": 7
+      },
+      "产品使用场所": {
+        "recovered": 1097,
+        "ambiguous_surface": 58
+      },
+      "产品功能描述": {
+        "recovered": 2969,
+        "ambiguous_surface": 310
+      },
+      "产品名->待售产品": {
+        "recovered": 5658,
+        "ambiguous_surface": 1142
+      },
+      "产品名->相关产品": {
+        "recovered": 1241,
+        "ambiguous_surface": 205
+      },
+      "产品图案": {
+        "recovered": 285,
+        "ambiguous_surface": 24
+      },
+      "产品型号编号": {
+        "recovered": 868,
+        "ambiguous_surface": 99
+      },
+      "产品外形描述": {
+        "recovered": 2266,
+        "ambiguous_surface": 182
+      },
+      "产品服务描述": {
+        "recovered": 108,
+        "ambiguous_surface": 21
+      },
+      "产品材料类型": {
+        "recovered": 511,
+        "ambiguous_surface": 54
+      },
+      "产品款式": {
+        "recovered": 948,
+        "ambiguous_surface": 26
+      },
+      "产品用途": {
+        "recovered": 1610,
+        "ambiguous_surface": 194
+      },
+      "产品系列名": {
+        "recovered": 285,
+        "ambiguous_surface": 44
+      },
+      "产品规格尺寸": {
+        "recovered": 2135,
+        "ambiguous_surface": 218
+      },
+      "产品配件": {
+        "recovered": 683,
+        "ambiguous_surface": 83
+      },
+      "产品配置参数": {
+        "recovered": 295,
+        "ambiguous_surface": 27
+      },
+      "人群类别": {
+        "recovered": 739,
+        "ambiguous_surface": 52
+      },
+      "品牌名": {
+        "recovered": 2172,
+        "ambiguous_surface": 201
+      },
+      "手机型号": {
+        "ambiguous_surface": 201,
+        "recovered": 683
+      },
+      "教育相关实体": {
+        "recovered": 628,
+        "ambiguous_surface": 85
+      },
+      "时间相关信息": {
+        "recovered": 78,
+        "ambiguous_surface": 12
+      },
+      "电脑硬件规格": {
+        "recovered": 49,
+        "ambiguous_surface": 6
+      },
+      "颜色": {
+        "recovered": 878,
+        "ambiguous_surface": 53
+      }
+    }
+  },
+  "NER_zh/imcs21/train.json": {
+    "sample_count": 1773,
+    "labels": {
+      "医学检查项目的名称或泛称": 647,
+      "治疗措施描述": 417,
+      "症状或体征描述": 933,
+      "药物名": 528,
+      "药物类别": 464
+    },
+    "spans_by_label": {
+      "医学检查项目的名称或泛称": {
+        "recovered": 623,
+        "ambiguous_surface": 24
+      },
+      "治疗措施描述": {
+        "recovered": 398,
+        "ambiguous_surface": 19
+      },
+      "症状或体征描述": {
+        "ambiguous_surface": 77,
+        "recovered": 856
+      },
+      "药物名": {
+        "recovered": 522,
+        "ambiguous_surface": 6
+      },
+      "药物类别": {
+        "recovered": 447,
+        "ambiguous_surface": 17
+      }
+    }
+  },
+  "NER_zh/multiconer22/train.json": {
+    "sample_count": 1889,
+    "labels": {
+      "产品名": 511,
+      "人名": 519,
+      "作品名": 703,
+      "地名或地理政治实体": 731,
+      "组织机构名->公司": 567,
+      "组织机构名->其它": 390
+    },
+    "spans_by_label": {
+      "产品名": {
+        "recovered": 500,
+        "ambiguous_surface": 11
+      },
+      "人名": {
+        "recovered": 516,
+        "ambiguous_surface": 3
+      },
+      "作品名": {
+        "recovered": 696,
+        "ambiguous_surface": 7
+      },
+      "地名或地理政治实体": {
+        "recovered": 708,
+        "ambiguous_surface": 23
+      },
+      "组织机构名->公司": {
+        "recovered": 561,
+        "ambiguous_surface": 6
+      },
+      "组织机构名->其它": {
+        "recovered": 386,
+        "ambiguous_surface": 4
+      }
+    }
+  },
+  "NER_zh/multiconer23/train.json": {
+    "sample_count": 4839,
+    "labels": {
+      "产品名->交通工具": 153,
+      "产品名->其它": 277,
+      "产品名->服装": 117,
+      "产品名->食品": 161,
+      "产品名->饮品": 98,
+      "人名->体育经理": 162,
+      "人名->其它": 471,
+      "人名->政治人物": 369,
+      "人名->神职人员": 145,
+      "人名->科学家": 142,
+      "人名->艺术家": 753,
+      "人名->运动员": 451,
+      "作品名->影像作品": 373,
+      "作品名->文字作品": 266,
+      "作品名->艺术作品": 119,
+      "作品名->软件": 213,
+      "作品名->音乐作品": 197,
+      "地名->人类居住地": 608,
+      "地名->其它": 133,
+      "地名->设施": 356,
+      "地名->车站": 150,
+      "检查或治疗程序": 115,
+      "疾病名": 164,
+      "组织机构名->体育团队": 264,
+      "组织机构名->公共公司": 222,
+      "组织机构名->其它": 421,
+      "组织机构名->汽车制造商": 143,
+      "组织机构名->私营公司": 38,
+      "组织机构名->航空航天制造商": 114,
+      "组织机构名->音乐团体": 256,
+      "药物名": 160,
+      "解剖部位(含动植物)": 142
+    },
+    "spans_by_label": {
+      "产品名->交通工具": {
+        "recovered": 150,
+        "ambiguous_surface": 3
+      },
+      "产品名->其它": {
+        "recovered": 274,
+        "ambiguous_surface": 3
+      },
+      "产品名->服装": {
+        "recovered": 117
+      },
+      "产品名->食品": {
+        "ambiguous_surface": 5,
+        "recovered": 156
+      },
+      "产品名->饮品": {
+        "recovered": 98
+      },
+      "人名->体育经理": {
+        "recovered": 161,
+        "ambiguous_surface": 1
+      },
+      "人名->其它": {
+        "recovered": 467,
+        "ambiguous_surface": 4
+      },
+      "人名->政治人物": {
+        "recovered": 365,
+        "ambiguous_surface": 4
+      },
+      "人名->神职人员": {
+        "recovered": 145
+      },
+      "人名->科学家": {
+        "recovered": 137,
+        "ambiguous_surface": 5
+      },
+      "人名->艺术家": {
+        "recovered": 743,
+        "ambiguous_surface": 10
+      },
+      "人名->运动员": {
+        "recovered": 447,
+        "ambiguous_surface": 4
+      },
+      "作品名->影像作品": {
+        "recovered": 368,
+        "ambiguous_surface": 5
+      },
+      "作品名->文字作品": {
+        "recovered": 260,
+        "ambiguous_surface": 6
+      },
+      "作品名->艺术作品": {
+        "recovered": 117,
+        "ambiguous_surface": 2
+      },
+      "作品名->软件": {
+        "recovered": 210,
+        "ambiguous_surface": 3
+      },
+      "作品名->音乐作品": {
+        "recovered": 194,
+        "ambiguous_surface": 3
+      },
+      "地名->人类居住地": {
+        "recovered": 575,
+        "ambiguous_surface": 33
+      },
+      "地名->其它": {
+        "recovered": 133
+      },
+      "地名->设施": {
+        "recovered": 350,
+        "ambiguous_surface": 6
+      },
+      "地名->车站": {
+        "recovered": 146,
+        "ambiguous_surface": 4
+      },
+      "检查或治疗程序": {
+        "recovered": 113,
+        "ambiguous_surface": 2
+      },
+      "疾病名": {
+        "recovered": 159,
+        "ambiguous_surface": 5
+      },
+      "组织机构名->体育团队": {
+        "recovered": 262,
+        "ambiguous_surface": 2
+      },
+      "组织机构名->公共公司": {
+        "recovered": 218,
+        "ambiguous_surface": 4
+      },
+      "组织机构名->其它": {
+        "recovered": 415,
+        "ambiguous_surface": 6
+      },
+      "组织机构名->汽车制造商": {
+        "recovered": 139,
+        "ambiguous_surface": 4
+      },
+      "组织机构名->私营公司": {
+        "recovered": 38
+      },
+      "组织机构名->航空航天制造商": {
+        "recovered": 111,
+        "ambiguous_surface": 3
+      },
+      "组织机构名->音乐团体": {
+        "recovered": 255,
+        "ambiguous_surface": 1
+      },
+      "药物名": {
+        "recovered": 154,
+        "ambiguous_surface": 6
+      },
+      "解剖部位(含动植物)": {
+        "recovered": 137,
+        "ambiguous_surface": 5
+      }
+    }
+  },
+  "NER_zh/nlpcc2018/train.json": {
+    "sample_count": 1754,
+    "labels": {
+      "产品名->乐器": 6,
+      "人名->歌手": 410,
+      "作品名->音乐作品": 497,
+      "地名->目的地": 407,
+      "地名->起点": 9,
+      "年龄段": 14,
+      "情感类型": 13,
+      "歌曲语言": 13,
+      "电话号码": 128,
+      "联系人名": 298,
+      "自定义目的地": 12,
+      "音乐主题": 48,
+      "音乐列表类别": 15,
+      "音乐风格": 25
+    },
+    "spans_by_label": {
+      "产品名->乐器": {
+        "recovered": 6
+      },
+      "人名->歌手": {
+        "recovered": 406,
+        "ambiguous_surface": 4
+      },
+      "作品名->音乐作品": {
+        "recovered": 493,
+        "ambiguous_surface": 4
+      },
+      "地名->目的地": {
+        "recovered": 407
+      },
+      "地名->起点": {
+        "recovered": 9
+      },
+      "年龄段": {
+        "recovered": 14
+      },
+      "情感类型": {
+        "recovered": 12,
+        "ambiguous_surface": 1
+      },
+      "歌曲语言": {
+        "recovered": 13
+      },
+      "电话号码": {
+        "recovered": 127,
+        "ambiguous_surface": 1
+      },
+      "联系人名": {
+        "recovered": 298
+      },
+      "自定义目的地": {
+        "recovered": 12
+      },
+      "音乐主题": {
+        "recovered": 48
+      },
+      "音乐列表类别": {
+        "recovered": 14,
+        "ambiguous_surface": 1
+      },
+      "音乐风格": {
+        "recovered": 25
+      }
+    }
+  },
+  "NER_zh/peopledaily2014/train.json": {
+    "sample_count": 1084,
+    "labels": {
+      "人名": 987,
+      "地名或地理政治实体(非标准)": 1089,
+      "时间相关表述": 1164,
+      "组织机构名(非标准)": 442
+    },
+    "spans_by_label": {
+      "人名": {
+        "recovered": 818,
+        "ambiguous_surface": 169
+      },
+      "地名或地理政治实体(非标准)": {
+        "ambiguous_surface": 312,
+        "recovered": 777
+      },
+      "时间相关表述": {
+        "recovered": 1086,
+        "ambiguous_surface": 78
+      },
+      "组织机构名(非标准)": {
+        "recovered": 374,
+        "ambiguous_surface": 68
+      }
+    }
+  },
+  "NER_zh/resume/train.json": {
+    "sample_count": 986,
+    "labels": {
+      "专业名": 150,
+      "人名": 399,
+      "国籍": 116,
+      "头衔": 1173,
+      "教育背景": 343,
+      "民族": 74,
+      "籍贯": 29,
+      "组织机构名": 875
+    },
+    "spans_by_label": {
+      "专业名": {
+        "recovered": 140,
+        "ambiguous_surface": 10
+      },
+      "人名": {
+        "recovered": 399
+      },
+      "国籍": {
+        "recovered": 116
+      },
+      "头衔": {
+        "recovered": 1056,
+        "ambiguous_surface": 117
+      },
+      "教育背景": {
+        "recovered": 328,
+        "ambiguous_surface": 15
+      },
+      "民族": {
+        "recovered": 74
+      },
+      "籍贯": {
+        "recovered": 29
+      },
+      "组织机构名": {
+        "recovered": 825,
+        "ambiguous_surface": 50
+      }
+    }
+  },
+  "NER_zh/ruijinmcc/train.json": {
+    "sample_count": 2680,
+    "labels": {
+      "剂量": 498,
+      "副作用": 280,
+      "医学检查项目": 2999,
+      "医学检测结果": 1271,
+      "持续时间": 405,
+      "治疗措施(不含手术)": 401,
+      "治疗措施->手术": 267,
+      "疾病诊断": 2920,
+      "病因": 733,
+      "症状(非标准)": 1089,
+      "程度": 532,
+      "给药方式": 357,
+      "药物": 2069,
+      "频率": 181
+    },
+    "spans_by_label": {
+      "剂量": {
+        "recovered": 465,
+        "ambiguous_surface": 33
+      },
+      "副作用": {
+        "recovered": 252,
+        "ambiguous_surface": 28
+      },
+      "医学检查项目": {
+        "recovered": 2228,
+        "ambiguous_surface": 771
+      },
+      "医学检测结果": {
+        "recovered": 1161,
+        "ambiguous_surface": 110
+      },
+      "持续时间": {
+        "recovered": 357,
+        "ambiguous_surface": 48
+      },
+      "治疗措施(不含手术)": {
+        "recovered": 363,
+        "ambiguous_surface": 38
+      },
+      "治疗措施->手术": {
+        "recovered": 241,
+        "ambiguous_surface": 26
+      },
+      "疾病诊断": {
+        "ambiguous_surface": 661,
+        "recovered": 2259
+      },
+      "病因": {
+        "recovered": 647,
+        "ambiguous_surface": 86
+      },
+      "症状(非标准)": {
+        "ambiguous_surface": 68,
+        "recovered": 1021
+      },
+      "程度": {
+        "recovered": 486,
+        "ambiguous_surface": 46
+      },
+      "给药方式": {
+        "recovered": 300,
+        "ambiguous_surface": 57
+      },
+      "药物": {
+        "recovered": 1581,
+        "ambiguous_surface": 488
+      },
+      "频率": {
+        "recovered": 145,
+        "ambiguous_surface": 36
+      }
+    }
+  },
+  "NER_zh/wanchuang/train.json": {
+    "sample_count": 506,
+    "labels": {
+      "中医证候": 610,
+      "中药功效": 1522,
+      "产品名->食品或饮品": 39,
+      "人群类别": 885,
+      "疾病类别": 358,
+      "疾病诊断": 631,
+      "症状": 2807,
+      "药品名": 488,
+      "药物剂型": 494,
+      "药物性味": 632,
+      "药物成分": 4895,
+      "药物类别": 9,
+      "食品类别": 380
+    },
+    "spans_by_label": {
+      "中医证候": {
+        "recovered": 349,
+        "ambiguous_surface": 261
+      },
+      "中药功效": {
+        "recovered": 992,
+        "ambiguous_surface": 530
+      },
+      "产品名->食品或饮品": {
+        "recovered": 20,
+        "ambiguous_surface": 19
+      },
+      "人群类别": {
+        "recovered": 648,
+        "ambiguous_surface": 237
+      },
+      "疾病类别": {
+        "recovered": 272,
+        "ambiguous_surface": 86
+      },
+      "疾病诊断": {
+        "recovered": 394,
+        "ambiguous_surface": 237
+      },
+      "症状": {
+        "recovered": 1730,
+        "ambiguous_surface": 1077
+      },
+      "药品名": {
+        "ambiguous_surface": 387,
+        "recovered": 101
+      },
+      "药物剂型": {
+        "recovered": 304,
+        "ambiguous_surface": 190
+      },
+      "药物性味": {
+        "recovered": 542,
+        "ambiguous_surface": 90
+      },
+      "药物成分": {
+        "recovered": 4448,
+        "ambiguous_surface": 447
+      },
+      "药物类别": {
+        "ambiguous_surface": 2,
+        "recovered": 7
+      },
+      "食品类别": {
+        "recovered": 299,
+        "ambiguous_surface": 81
+      }
+    }
+  },
+  "NER_zh/youku/train.json": {
+    "sample_count": 972,
+    "labels": {
+      "人物或团体名": 572,
+      "作品名->电视节目": 692,
+      "其它": 469
+    },
+    "spans_by_label": {
+      "人物或团体名": {
+        "recovered": 560,
+        "ambiguous_surface": 12
+      },
+      "作品名->电视节目": {
+        "recovered": 674,
+        "ambiguous_surface": 18
+      },
+      "其它": {
+        "recovered": 436,
+        "ambiguous_surface": 33
+      }
+    }
+  }
+}

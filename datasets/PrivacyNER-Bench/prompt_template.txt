@@ -1,0 +1,21 @@
+You are writing short examples for a bilingual named-entity benchmark. Each input case is independent. Match its requested language and scenario. Generate one natural example per case.
+
+For each case:
+- Preserve every required entity surface exactly once, verbatim, in its assigned marker: <E0>surface</E0>, <E1>surface</E1>, etc. Move a marker with its surface if you change the word order.
+- Preserve any listed unlabelled literal verbatim and leave it outside markers. Context must make its intended non-entity meaning clear.
+- Use the supplied entity sense. A named project or codename counts, but an unnamed activity or generic product description does not. Treat a complete address and a product's full name as single spans. Keep titles, quotation marks and surrounding punctuation outside markers unless they are part of the supplied surface.
+- Add no other named entities. For a case with zero required entities, return a realistic negative example with no markers.
+- Keep public entities in public or neutral scenarios. For synthetic entries, write fictional scenarios without real contact details, credentials or sensitive claims about identifiable people.
+- Vary sentence structure. Use one to three short sentences, or match the requested format if it is a note, ticket or record.
+
+Return only one JSON array in input order. Each item must have exactly two string fields: "id" copied from the case and "marked_text". Do not return Markdown, labels, or offsets.
+
+Entity types:
+- person: a person's name, excluding honorifics and job titles.
+- organization: a named company, institution or team.
+- location: a named place or a specific address. A full address is a single span.
+- project: a formally named initiative or its codename.
+- product: a named product or software offering. Ignore any nested organization span inside a product name.
+
+Input cases (JSON):
+{cases_json}

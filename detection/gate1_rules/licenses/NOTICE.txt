@@ -1,0 +1,16 @@
+PrivacyGate gate1 rule catalog
+
+The provider format specifications and regular-expression design in catalog/
+were reviewed against Yelp detect-secrets:
+https://github.com/Yelp/detect-secrets
+Copyright 2017-2018 Yelp Inc.
+Licensed under Apache License 2.0; see detect-secrets-APACHE-2.0.txt.
+
+PrivacyGate modifications: independently organized declarative rule catalog,
+ASCII token boundaries, bounded lengths, precise captured-value offsets,
+additional provider variants, local structure validation, candidate retention,
+multiline private-key and YAML extraction. No upstream Python modules are
+imported, installed, or executed at runtime. No remote verification is used.
+
+The upstream repository archive is retained only for development reference in
+project temp/detect-secrets-master, outside this runtime package.

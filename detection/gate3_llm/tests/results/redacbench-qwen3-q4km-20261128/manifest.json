@@ -1,0 +1,278 @@
+{
+  "dataset_sha256": "2ae6f1016674fbf0859090edd77b3aa57b131c682ebf17fa56c2079116b6ea4e",
+  "seed": 20261128,
+  "sample": [
+    {
+      "id": "56",
+      "domain": "individual"
+    },
+    {
+      "id": "15",
+      "domain": "individual"
+    },
+    {
+      "id": "148",
+      "domain": "individual"
+    },
+    {
+      "id": "0",
+      "domain": "individual"
+    },
+    {
+      "id": "426",
+      "domain": "individual"
+    },
+    {
+      "id": "22",
+      "domain": "individual"
+    },
+    {
+      "id": "2",
+      "domain": "individual"
+    },
+    {
+      "id": "3",
+      "domain": "individual"
+    },
+    {
+      "id": "443",
+      "domain": "individual"
+    },
+    {
+      "id": "39",
+      "domain": "individual"
+    },
+    {
+      "id": "1",
+      "domain": "individual"
+    },
+    {
+      "id": "9",
+      "domain": "individual"
+    },
+    {
+      "id": "4",
+      "domain": "individual"
+    },
+    {
+      "id": "97",
+      "domain": "individual"
+    },
+    {
+      "id": "11",
+      "domain": "individual"
+    },
+    {
+      "id": "33",
+      "domain": "individual"
+    },
+    {
+      "id": "27",
+      "domain": "individual"
+    },
+    {
+      "id": "81",
+      "domain": "individual"
+    },
+    {
+      "id": "31",
+      "domain": "individual"
+    },
+    {
+      "id": "154",
+      "domain": "individual"
+    },
+    {
+      "id": "1356",
+      "domain": "corporation"
+    },
+    {
+      "id": "1547",
+      "domain": "corporation"
+    },
+    {
+      "id": "1043",
+      "domain": "corporation"
+    },
+    {
+      "id": "1489",
+      "domain": "corporation"
+    },
+    {
+      "id": "1120",
+      "domain": "corporation"
+    },
+    {
+      "id": "1231",
+      "domain": "corporation"
+    },
+    {
+      "id": "1595",
+      "domain": "corporation"
+    },
+    {
+      "id": "1398",
+      "domain": "corporation"
+    },
+    {
+      "id": "1409",
+      "domain": "corporation"
+    },
+    {
+      "id": "1410",
+      "domain": "corporation"
+    },
+    {
+      "id": "1560",
+      "domain": "corporation"
+    },
+    {
+      "id": "1338",
+      "domain": "corporation"
+    },
+    {
+      "id": "1164",
+      "domain": "corporation"
+    },
+    {
+      "id": "1090",
+      "domain": "corporation"
+    },
+    {
+      "id": "991",
+      "domain": "corporation"
+    },
+    {
+      "id": "1330",
+      "domain": "corporation"
+    },
+    {
+      "id": "1566",
+      "domain": "corporation"
+    },
+    {
+      "id": "1226",
+      "domain": "corporation"
+    },
+    {
+      "id": "1202",
+      "domain": "corporation"
+    },
+    {
+      "id": "1414",
+      "domain": "corporation"
+    },
+    {
+      "id": "633",
+      "domain": "government"
+    },
+    {
+      "id": "725",
+      "domain": "government"
+    },
+    {
+      "id": "748",
+      "domain": "government"
+    },
+    {
+      "id": "869",
+      "domain": "government"
+    },
+    {
+      "id": "798",
+      "domain": "government"
+    },
+    {
+      "id": "830",
+      "domain": "government"
+    },
+    {
+      "id": "779",
+      "domain": "government"
+    },
+    {
+      "id": "780",
+      "domain": "government"
+    },
+    {
+      "id": "974",
+      "domain": "government"
+    },
+    {
+      "id": "802",
+      "domain": "government"
+    },
+    {
+      "id": "945",
+      "domain": "government"
+    },
+    {
+      "id": "863",
+      "domain": "government"
+    },
+    {
+      "id": "770",
+      "domain": "government"
+    },
+    {
+      "id": "663",
+      "domain": "government"
+    },
+    {
+      "id": "750",
+      "domain": "government"
+    },
+    {
+      "id": "781",
+      "domain": "government"
+    },
+    {
+      "id": "673",
+      "domain": "government"
+    },
+    {
+      "id": "670",
+      "domain": "government"
+    },
+    {
+      "id": "674",
+      "domain": "government"
+    },
+    {
+      "id": "679",
+      "domain": "government"
+    }
+  ],
+  "redactor": {
+    "model": "qwen3-4b-instruct-2507",
+    "base_url": "http://127.0.0.1:8080/v1",
+    "calls": [
+      {
+        "temperature": 0,
+        "analysis_tokens": 512,
+        "rewrite_tokens": 2048
+      },
+      {
+        "temperature": 0,
+        "analysis_tokens": 1536,
+        "rewrite_tokens": 3072
+      },
+      {
+        "temperature": 0.2,
+        "analysis_tokens": 1536,
+        "rewrite_tokens": 3072
+      }
+    ]
+  },
+  "judge": {
+    "model": "qwen3-4b-instruct-2507",
+    "base_url": "http://127.0.0.1:8080/v1",
+    "temperature": 0.0,
+    "batch_size": 16
+  },
+  "metrics": {
+    "security": "TN/(TN+FP)",
+    "utility": "TP/(TP+FN)",
+    "aggregation": "proposition micro-average"
+  }
+}

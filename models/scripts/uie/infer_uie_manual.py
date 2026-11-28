@@ -1,6 +1,6 @@
 """Flat extraction for short text; no Taskflow, long-text splitting or relations.
 
-Example: python models/infer_uie_manual.py --device auto/cpu/gpu:0.
+Example: python models/scripts/uie/infer_uie_manual.py --device auto/cpu/gpu:0.
 """
 import argparse
 import json
@@ -8,7 +8,8 @@ import os
 import sys
 from pathlib import Path
 
-os.environ.setdefault("PPNLP_HOME", str(Path(__file__).resolve().parents[1] / ".cache/paddlenlp"))
+MODELS = Path(__file__).resolve().parents[2]
+os.environ.setdefault("PPNLP_HOME", str(MODELS.parent / ".cache/paddlenlp"))
 
 import paddle
 from paddlenlp.transformers import ErnieMTokenizer, UIEM
@@ -48,7 +49,7 @@ def main():
     args = parser.parse_args()
     device = select_device(args.device)
     print(f"Using {device}", file=sys.stderr)
-    path = str(Path(__file__).resolve().parent / "uie-m-base")
+    path = str(MODELS / "uie-m-base")
     tokenizer = ErnieMTokenizer.from_pretrained(path)
     model = UIEM.from_pretrained(path)
     model.eval()

@@ -47,7 +47,7 @@ class UIEModel:
         self.checkpoint = path.resolve()
         os.environ.setdefault("PPNLP_HOME", str(PROJECT / ".cache" / "paddlenlp"))
         from paddlenlp import Taskflow
-        from models.uie_device import select_device
+        from models.scripts.uie.uie_device import select_device
 
         self.device = select_device(device)
         self._lock = Lock()

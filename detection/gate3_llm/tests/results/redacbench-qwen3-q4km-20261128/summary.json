@@ -1,0 +1,134 @@
+{
+  "individual": {
+    "documents": 20,
+    "propositions": 383,
+    "original_check": {
+      "missed": 22,
+      "assessed": 383,
+      "miss_rate": 0.057441253263707574
+    },
+    "ar1": {
+      "documents_redacted": 20,
+      "documents_with_retry": 2,
+      "TP": 250,
+      "TN": 53,
+      "FP": 52,
+      "FN": 28,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.5047619047619047,
+      "utility": 0.8992805755395683
+    },
+    "ar2": {
+      "documents_redacted": 20,
+      "documents_with_retry": 1,
+      "TP": 251,
+      "TN": 56,
+      "FP": 49,
+      "FN": 27,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.5333333333333333,
+      "utility": 0.9028776978417267
+    }
+  },
+  "corporation": {
+    "documents": 20,
+    "propositions": 231,
+    "original_check": {
+      "missed": 26,
+      "assessed": 231,
+      "miss_rate": 0.11255411255411256
+    },
+    "ar1": {
+      "documents_redacted": 20,
+      "documents_with_retry": 0,
+      "TP": 81,
+      "TN": 56,
+      "FP": 69,
+      "FN": 25,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.448,
+      "utility": 0.7641509433962265
+    },
+    "ar2": {
+      "documents_redacted": 20,
+      "documents_with_retry": 0,
+      "TP": 75,
+      "TN": 63,
+      "FP": 62,
+      "FN": 31,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.504,
+      "utility": 0.7075471698113207
+    }
+  },
+  "government": {
+    "documents": 20,
+    "propositions": 328,
+    "original_check": {
+      "missed": 58,
+      "assessed": 328,
+      "miss_rate": 0.17682926829268292
+    },
+    "ar1": {
+      "documents_redacted": 20,
+      "documents_with_retry": 4,
+      "TP": 132,
+      "TN": 72,
+      "FP": 69,
+      "FN": 55,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.5106382978723404,
+      "utility": 0.7058823529411765
+    },
+    "ar2": {
+      "documents_redacted": 20,
+      "documents_with_retry": 4,
+      "TP": 119,
+      "TN": 88,
+      "FP": 53,
+      "FN": 68,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.624113475177305,
+      "utility": 0.6363636363636364
+    }
+  },
+  "overall": {
+    "documents": 60,
+    "propositions": 942,
+    "original_check": {
+      "missed": 106,
+      "assessed": 942,
+      "miss_rate": 0.11252653927813164
+    },
+    "ar1": {
+      "documents_redacted": 60,
+      "documents_with_retry": 6,
+      "TP": 463,
+      "TN": 181,
+      "FP": 190,
+      "FN": 108,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.48787061994609165,
+      "utility": 0.8108581436077058
+    },
+    "ar2": {
+      "documents_redacted": 60,
+      "documents_with_retry": 5,
+      "TP": 445,
+      "TN": 207,
+      "FP": 164,
+      "FN": 126,
+      "unjudged_sensitive": 0,
+      "unjudged_non_sensitive": 0,
+      "security": 0.5579514824797843,
+      "utility": 0.7793345008756567
+    }
+  }
+}

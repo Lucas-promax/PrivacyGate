@@ -2,7 +2,7 @@
 
 Gate2 使用本地 UIE-M 抽取姓名、手机号、身份证号、地址、邮箱、银行卡号、护照号码和车牌号码。检测结果包含实体类型、原文字符偏移 `[start, end)` 和模型置信分。
 
-在项目根目录用 `conda_envs/uie` 环境运行。模型使用 `models/uie-m-base/` 下的权重，可用 `models/download_uie-m-base.py` 准备。
+在项目根目录用 `conda_envs/uie` 环境运行。模型使用 `models/uie-m-base/` 下的权重，可用 `models/scripts/uie/download_uie-m-base.py` 准备。
 
 ```python
 from detection.gate2_ner import NERDetector, UIEModel

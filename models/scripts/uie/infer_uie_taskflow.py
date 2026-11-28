@@ -1,11 +1,12 @@
-"""Example: python models/infer_uie_taskflow.py --device auto/cpu/gpu:0."""
+"""Example: python models/scripts/uie/infer_uie_taskflow.py --device auto/cpu/gpu:0."""
 import argparse
 import json
 import os
 import sys
 from pathlib import Path
 
-os.environ.setdefault("PPNLP_HOME", str(Path(__file__).resolve().parents[1] / ".cache/paddlenlp"))
+MODELS = Path(__file__).resolve().parents[2]
+os.environ.setdefault("PPNLP_HOME", str(MODELS.parent / ".cache/paddlenlp"))
 
 from paddlenlp import Taskflow
 from uie_device import select_device
@@ -20,7 +21,7 @@ def main():
     ner = Taskflow(
         "information_extraction",
         model="uie-m-base",
-        task_path=str(Path(__file__).resolve().parent / "uie-m-base"),
+        task_path=str(MODELS / "uie-m-base"),
         schema=["姓名", "手机号", "邮箱"],
         device_id=0 if device == "gpu:0" else -1,
     )

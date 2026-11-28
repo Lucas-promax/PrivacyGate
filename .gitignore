@@ -2,6 +2,7 @@ conda_envs/
 __pycache__/
 *.egg-info/
 .cache/
+/runtimes/
 .pytest_cache/
 MiniAgent/.miniagent/settings.json
 MiniAgent/.miniagent/sessions/
@@ -14,11 +15,7 @@ workspace1
 
 # models
 /models/*
-!/models/download_uie-m-base.py
-!/models/requirements.txt
-!/models/infer_uie_manual.py
-!/models/infer_uie_taskflow.py
-!/models/uie_device.py
+!/models/scripts/
 
 # datasets
 /datasets/*

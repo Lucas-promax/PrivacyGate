@@ -1,0 +1,13 @@
+{
+  "redactor_and_judge_weights": "models/qwen3-4b-instruct-2507/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+  "weights_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "weights_size": 2497281120,
+  "llama_cpp_installation": "b12774 cuda-12.8",
+  "context_tokens": 8192,
+  "server_slots": 1,
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "python": "3.11.15",
+  "paper": "https://arxiv.org/html/2603.20208v1",
+  "policy_selection": "union of each sampled document's annotated policy IDs, in first occurrence order",
+  "original_check": "judge the same annotated propositions on the source text to estimate the local judge's miss rate"
+}

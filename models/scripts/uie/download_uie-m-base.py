@@ -2,7 +2,7 @@
 """Download official PaddleNLP v2.8.1 UIE-M assets with MD5 verification.
 
 Usage: conda activate /home/lenovo/PrivacyGate/conda_envs/uie
-       python models/download_uie-m-base.py
+       python models/scripts/uie/download_uie-m-base.py
 Existing verified files are skipped; partial downloads can be resumed.
 """
 import hashlib
@@ -31,7 +31,7 @@ def md5(path):
 
 
 def main():
-    root = Path(__file__).resolve().parent / "uie-m-base"
+    root = Path(__file__).resolve().parents[2] / "uie-m-base"
     root.mkdir(parents=True, exist_ok=True)
     for name, (folder, expected) in FILES.items():
         target = root / name

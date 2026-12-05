@@ -1,0 +1,573 @@
+"""Native desktop window and account-scoped view state."""
+
+from base64 import b64decode
+
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QPixmap, QShortcut
+from PySide6.QtWidgets import (
+    QApplication, QButtonGroup, QHBoxLayout, QMainWindow, QVBoxLayout, QWidget,
+)
+
+from .client import DesktopGateway, READY
+from .dialogs import AuthDialog
+from .inspection import DebugPage, Preview, ReviewDialog
+from .management import Account, Overview, Routes
+from .motion import AvatarButton, NavButton, SlideStack, icon
+from .pinyin_input import PinyinInput
+from .semantic import SEMANTIC_PATH, SemanticPage
+from .widgets import PageViewport, button, label, stylesheet
+
+
+ERRORS = {
+    "invalid_login": "用户名或密码不正确。",
+    "username_taken": "这个用户名已注册。",
+    "detector_unavailable": "当前路由所需的本地检测器未就绪，请检查检测器日志。",
+    "preview_not_found": "测试映射已过期，请重新运行出站检测。",
+    "debug_trace_not_found": "这条请求没有可用的原文抓取。",
+    "gate3_error": "本地语义检测失败，请检查 Gate 3 服务。",
+    "invalid_rewrite": "语义改写未通过安全校验，网关已停止外发。",
+    "semantic_entry_not_found": "这条语义规则或规则组已不存在。",
+    "semantic_in_use": "该条目正在被上游路由或规则组使用。请先取消引用。",
+    "profile_changed": "配置已被其他操作更新，请刷新后重试。",
+}
+
+
+def error_text(status, payload):
+    if not status:
+        return "网关连接中断或请求超时。"
+    error = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
+    return ERRORS.get(error.get("code"), error.get("message") or f"网关返回 HTTP {status}。")
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, args):
+        super().__init__()
+        self.setWindowTitle("PrivacyGate · 本地隐私网关")
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.setMinimumSize(970, 640)
+        self.resize(min(1540, screen.width() - 48), min(1030, screen.height() - 58))
+        self.gateway = DesktopGateway(args, self)
+        self.identity = None
+        self.avatar = QPixmap()
+        self.avatar_request = 0
+        self.epoch = 0
+        self.route_revision = 0
+        self.routes_loaded = False
+        self.routes = []
+        self.active_route = None
+        self.semantic_library = {"rules": {}, "groups": {}}
+        self.semantic_revision = 0
+        self.current_page = "overview"
+        self.dark = False
+        self.warming = False
+        self.signing_out = False
+        self.closing = False
+        self.close_ready = False
+        self.maximized_before_fullscreen = False
+        self.scale = 1.0
+
+        root = QWidget()
+        root.setObjectName("shell")
+        self.setCentralWidget(root)
+        layout = QHBoxLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        side = QWidget()
+        self.sidebar = side
+        side.setObjectName("sidebar")
+        side.setFixedWidth(252)
+        sidebar = QVBoxLayout(side)
+        sidebar.setContentsMargins(17, 24, 17, 20)
+        sidebar.setSpacing(5)
+        mark_row = QHBoxLayout()
+        mark_row.setContentsMargins(8, 0, 0, 0)
+        mark_row.setSpacing(12)
+        self.mark = label("", "brandMark")
+        self.mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.mark.setFixedSize(45, 45)
+        mark_row.addWidget(self.mark)
+        self.wordmark = label("PrivacyGate", "wordmark")
+        mark_row.addWidget(self.wordmark, 1)
+        sidebar.addLayout(mark_row)
+        sidebar.addSpacing(32)
+        layout.addWidget(side)
+
+        main = QVBoxLayout()
+        main.setSpacing(0)
+        top = QWidget()
+        top.setObjectName("topbar")
+        topbar = QHBoxLayout(top)
+        topbar.setContentsMargins(36, 11, 29, 11)
+        topbar.setSpacing(12)
+        self.top_status = label("正在连接本地网关", "badge")
+        topbar.addWidget(self.top_status)
+        topbar.addStretch()
+        qt_app = QApplication.instance()
+        if not hasattr(qt_app, "privacygate_input"):
+            qt_app.privacygate_input = PinyinInput(qt_app)
+        self.pinyin = qt_app.privacygate_input
+        self.input_mode = button("", self.pinyin.toggle, "tool")
+        self.input_mode.setMinimumWidth(54)
+        self.pinyin.mode_changed.connect(self.update_input_mode)
+        self.update_input_mode()
+        self.theme = button("", self.toggle_theme, "tool")
+        self.fullscreen = button("", self.toggle_fullscreen, "tool")
+        self.setup_tool_button(self.theme)
+        self.setup_tool_button(self.fullscreen)
+        self.auth = AvatarButton(48, self.open_account)
+        self.login_label = button("登录 / 注册", self.open_account)
+        topbar.addWidget(self.input_mode)
+        topbar.addWidget(self.theme)
+        topbar.addWidget(self.fullscreen)
+        topbar.addWidget(self.login_label)
+        topbar.addWidget(self.auth)
+        main.addWidget(top)
+        self.stack = SlideStack()
+        main.addWidget(self.stack, 1)
+        layout.addLayout(main, 1)
+
+        self.banner = label("", "muted", wrap=True)
+        self.banner.setParent(root)
+        self.banner.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.banner.hide()
+        self.banner_timer = QTimer(self, interval=5200, singleShot=True)
+        self.banner_timer.timeout.connect(self.banner.hide)
+
+        self.fullscreen_shortcut = QShortcut(QKeySequence("F11"), self)
+        self.fullscreen_shortcut.activated.connect(self.toggle_fullscreen)
+        self.escape = QShortcut(QKeySequence("Escape"), self)
+        self.escape.activated.connect(self.leave_fullscreen)
+        self.escape.setEnabled(False)
+        self.scale_timer = QTimer(self, interval=90, singleShot=True)
+        self.scale_timer.timeout.connect(self.update_ui_scale)
+
+        self.overview = Overview(self)
+        self.route_page = Routes(self)
+        self.semantic_page = SemanticPage(self)
+        self.preview = Preview(self)
+        self.debug_page = DebugPage(self)
+        self.review_dialog = None
+        self.review_polling = False
+        self.review_timer = QTimer(self, interval=1500)
+        self.review_timer.timeout.connect(self.poll_reviews)
+        self.review_timer.start()
+        self.account = Account(self)
+        self.pages = {}
+        self.nav = {}
+        self.navigation = QButtonGroup(self)
+        for key, name, view in (
+            ("overview", "网关总览", self.overview.view),
+            ("routes", "上游路由", self.route_page.view),
+            ("semantic", "语义规则", self.semantic_page.view),
+            ("preview", "双向测试台", self.preview.view),
+            ("debug", "Debug 调试台", self.debug_page.view),
+            ("account", "我的账号", self.account.view),
+        ):
+            if key == "account":
+                sidebar.addStretch()
+            item = NavButton(name, key, lambda checked=False, page_key=key: self.navigate(page_key))
+            self.navigation.addButton(item)
+            sidebar.addWidget(item)
+            self.nav[key] = item
+            self.pages[key] = PageViewport(view)
+            self.stack.addWidget(self.pages[key])
+        self.nav["overview"].setChecked(True)
+        self.stack.setCurrentWidget(self.pages["overview"])
+        self.gateway.state_changed.connect(self.on_gateway_state)
+        self.semantic_page.update()
+        self.on_gateway_state(self.gateway.state)
+        self.apply_theme()
+        QTimer.singleShot(0, self.gateway.begin)
+
+    @property
+    def can_manage(self):
+        return self.identity is not None and self.gateway.state in READY and not self.signing_out
+
+    def apply_theme(self):
+        self.setProperty("privacygateDark", self.dark)
+        self.setStyleSheet(stylesheet(self.dark, self.scale))
+        width = self.wordmark.sizeHint().width() + self.mark.width() + 66
+        self.sidebar.setFixedWidth(max(width, round(252 * (1 + (self.scale - 1) * 0.55))))
+        colour = "#261c43" if self.dark else "#ffffff"
+        self.mark.setPixmap(icon("shield", colour, 26).pixmap(QSize(26, 26)))
+        for item in self.nav.values():
+            item.dark = self.dark
+            item.text_size = round(16 * self.scale)
+            item.setMinimumHeight(round(52 * self.scale))
+            item.update()
+        self.update_window_tools()
+
+    def update_input_mode(self):
+        self.input_mode.setText(("中" if self.pinyin.chinese else "英") if self.pinyin.local else "拼音")
+        self.input_mode.setToolTip("应用内离线拼音。输入框中单按 Shift 切换中英文。"
+                                   if self.pinyin.local else "点击启用应用内离线拼音。")
+
+    def toggle_theme(self):
+        self.dark = not self.dark
+        self.apply_theme()
+
+    @staticmethod
+    def setup_tool_button(widget):
+        widget.setFixedSize(44, 44)
+        widget.setIconSize(QSize(22, 22))
+
+    def update_window_tools(self):
+        tone = "#ddd5ff" if self.dark else "#564595"
+        controls = (
+            (self.theme, "sun" if self.dark else "moon", "浅色主题" if self.dark else "深色主题"),
+            (self.fullscreen, "restore" if self.isFullScreen() else "fullscreen",
+             "退出全屏（Esc）" if self.isFullScreen() else "进入全屏（F11）"),
+        )
+        for widget, glyph, title in controls:
+            widget.setIcon(icon(glyph, tone))
+            widget.setToolTip(title)
+            widget.setAccessibleName(title)
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            self.leave_fullscreen()
+        else:
+            self.maximized_before_fullscreen = self.isMaximized()
+            self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
+
+    def leave_fullscreen(self):
+        if self.isFullScreen():
+            if self.maximized_before_fullscreen:
+                self.showMaximized()
+            else:
+                self.showNormal()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "escape"):
+            self.escape.setEnabled(self.isFullScreen())
+            self.update_window_tools()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape and self.isFullScreen():
+            self.leave_fullscreen()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "scale_timer"):
+            self.scale_timer.start()
+        if hasattr(self, "banner") and self.banner.isVisible():
+            self.position_notice()
+
+    def update_ui_scale(self):
+        size = self.size()
+        scale = 1.25 if size.width() >= 2250 and size.height() >= 1220 else (
+            1.125 if size.width() >= 1650 and size.height() >= 900 else 1.0
+        )
+        if self.scale != scale:
+            self.scale = scale
+            self.apply_theme()
+            if self.banner.isVisible():
+                self.position_notice()
+
+    def position_notice(self):
+        width = min(465, max(300, self.stack.width() - 44))
+        height = max(44, self.banner.heightForWidth(width))
+        area = self.centralWidget().rect()
+        self.banner.setGeometry(area.width() - width - 30, area.height() - height - 26, width, height)
+
+    def notice(self, text, *, error=False):
+        self.banner.setObjectName("toastError" if error else "toast")
+        self.banner.style().unpolish(self.banner)
+        self.banner.style().polish(self.banner)
+        self.banner.setText(text)
+        self.position_notice()
+        self.banner.show()
+        self.banner.raise_()
+        self.banner_timer.start()
+
+    def copy(self, content, message):
+        QApplication.clipboard().setText(content)
+        self.notice(message)
+
+    def on_gateway_state(self, status):
+        if self.closing:
+            if not self.gateway.owns_process:
+                self.finish_close()
+            return
+        ready = status in READY
+        self.auth.setEnabled(ready and not self.signing_out)
+        self.top_status.setText("●  本地网关运行中" if ready else "○  本地网关未就绪")
+        self.top_status.setObjectName("successBadge" if ready else "badge")
+        self.top_status.style().unpolish(self.top_status)
+        self.top_status.style().polish(self.top_status)
+        self.update_navigation()
+        self.overview.update()
+        if ready and self.identity:
+            self.reload_routes()
+            self.load_semantic()
+        elif not ready:
+            self.debug_page.clear()
+            self.preview.clear_result()
+            self.navigate("overview")
+
+    def update_navigation(self):
+        ready = self.gateway.state in READY and not self.signing_out
+        for key, item in self.nav.items():
+            item.setEnabled(key == "overview" or self.can_manage or (key == "account" and ready))
+        self.login_label.setVisible(self.identity is None)
+        self.login_label.setEnabled(ready)
+        username = self.identity["username"] if self.identity else ""
+        self.auth.setToolTip(f"我的账号 · {username}" if username else "登录 / 注册")
+        self.auth.set_avatar(username, self.avatar)
+
+    def navigate(self, key):
+        if key != "overview" and not self.can_manage:
+            self.nav[self.current_page].setChecked(True)
+            if key == "account" and self.identity is None:
+                self.open_account()
+            return
+        if self.current_page == key:
+            return
+        self.current_page = key
+        self.nav[key].setChecked(True)
+        self.stack.show_page(self.pages[key])
+        if key == "debug":
+            self.debug_page.enter()
+        elif key == "account":
+            self.account.enter()
+        elif key == "routes":
+            self.reload_routes()
+        elif key in {"semantic", "preview"}:
+            self.load_semantic()
+
+    def open_account(self, *_):
+        if self.identity:
+            self.navigate("account")
+        elif self.gateway.state in READY:
+            dialog = AuthDialog(self)
+            dialog.exec()
+            dialog.deleteLater()
+            if self.identity:
+                self.navigate("account")
+
+    def authenticate(self, username, password, registering, callback):
+        if self.gateway.state not in READY:
+            callback("请先启动网关。")
+            return
+        credentials = {"username": username, "password": password}
+
+        def logged_in(status, payload, _):
+            if status == 200 and isinstance(payload, dict) and "profile_id" in payload:
+                self.identity = payload
+                self.epoch += 1
+                self.update_navigation()
+                self.overview.update()
+                self.reload_routes()
+                self.load_semantic()
+                self.load_avatar()
+                callback("")
+                self.notice(f"已登录 {self.identity['username']}。")
+            else:
+                callback(error_text(status, payload))
+
+        def registered(status, payload, _):
+            if status == 201:
+                self.gateway.request("POST", "/auth/login", logged_in, body=credentials)
+            else:
+                callback(error_text(status, payload))
+
+        if registering:
+            self.gateway.request("POST", "/auth/register", registered, body=credentials)
+        else:
+            self.gateway.request("POST", "/auth/login", logged_in, body=credentials)
+
+    def poll_reviews(self):
+        if not self.can_manage or self.closing or self.review_polling:
+            return
+        self.review_polling = True
+        token = self.identity["token"]
+
+        def received(status, payload, _):
+            self.review_polling = False
+            if (not self.can_manage or self.closing or self.identity["token"] != token
+                    or status != 200 or not isinstance(payload, dict)):
+                return
+            reviews = payload.get("reviews", [])
+            if self.review_dialog is not None:
+                if all(item["request_id"] != self.review_dialog.request_id for item in reviews):
+                    self.review_dialog.done(0)
+                return
+            if reviews:
+                dialog = ReviewDialog(self, reviews[0])
+                self.review_dialog = dialog
+                dialog.finished.connect(self.close_review)
+                dialog.open()
+
+        self.gateway.request("GET", "/account/reviews", received, token=token, timeout=4000)
+
+    def close_review(self):
+        dialog = self.review_dialog
+        self.review_dialog = None
+        dialog.deleteLater()
+
+    def request(self, method, path, *, callback=None, body=None, settled=None, timeout=15000, allow=(), on_error=None):
+        report = on_error or (lambda message: self.notice(message, error=True))
+        if not self.can_manage:
+            if settled:
+                settled()
+            report("请先连接网关并登录。")
+            return
+        epoch = self.epoch
+
+        def done(status, payload, _):
+            if self.closing:
+                return
+            if epoch != self.epoch:
+                if on_error:
+                    if settled:
+                        settled()
+                    on_error("账号已退出，请重新登录。")
+                return
+            if settled:
+                settled()
+            if not self.can_manage:
+                if on_error:
+                    on_error("网关连接已中断。")
+                return
+            if status == 401:
+                self.clear_account()
+                report("登录已过期，请重新登录。")
+            elif ((200 <= status < 300) or status in allow) and isinstance(payload, dict):
+                if callback:
+                    callback(payload)
+            else:
+                report(error_text(status, payload))
+
+        self.gateway.request(method, path, done, body=body, token=self.identity["token"], timeout=timeout)
+
+    def load_avatar(self):
+        version = self.avatar_request
+        self.request("GET", "/account/avatar", callback=lambda payload: self.show_avatar(payload, version),
+                     allow=(404,))
+
+    def show_avatar(self, payload, version):
+        if version != self.avatar_request or self.identity is None:
+            return
+        photo = QPixmap()
+        if payload.get("image"):
+            try:
+                photo.loadFromData(b64decode(payload["image"], validate=True), "PNG")
+            except (TypeError, ValueError):
+                pass
+        self.avatar = photo
+        self.update_navigation()
+        self.account.show_avatar()
+
+    def reload_routes(self, message=""):
+        if not self.can_manage:
+            return
+        self.route_revision += 1
+        revision = self.route_revision
+
+        def result(payload):
+            if revision != self.route_revision:
+                return
+            routes, active = payload["routes"], payload["active_route"]
+            if not self.routes_loaded or (routes, active) != (self.routes, self.active_route):
+                self.routes, self.active_route = routes, active
+                self.overview.update()
+                self.route_page.update()
+            self.routes_loaded = True
+            if message:
+                self.notice(message)
+
+        self.request("GET", "/account/routes", callback=result)
+
+    def load_semantic(self):
+        revision = self.semantic_revision
+
+        def loaded(data):
+            if revision == self.semantic_revision:
+                self.set_semantic_library(data, reload_routes=False)
+
+        self.request("GET", SEMANTIC_PATH, callback=loaded)
+
+    def set_semantic_library(self, data, *, reload_routes=True):
+        if data == self.semantic_library:
+            return
+        self.semantic_revision += 1
+        self.semantic_library = data
+        self.semantic_page.update()
+        self.preview.refresh_semantic()
+        self.overview.update()
+        if reload_routes:
+            self.reload_routes()
+
+    def sign_out(self, switch=False):
+        if not self.identity or self.signing_out:
+            return
+        self.signing_out = True
+        self.auth.setEnabled(False)
+        self.update_navigation()
+
+        def done(status, payload, _):
+            self.clear_account()
+            if not (200 <= status < 300 or status == 401):
+                self.notice(f"本地界面已退出。{error_text(status, payload)}", error=True)
+            if switch:
+                QTimer.singleShot(0, self.open_account)
+
+        if self.gateway.state in READY:
+            self.gateway.request("POST", "/auth/logout", done, token=self.identity["token"], timeout=3000)
+        else:
+            done(0, None, False)
+
+    def clear_account(self):
+        if self.review_dialog is not None:
+            self.review_dialog.done(0)
+        self.identity = None
+        self.avatar = QPixmap()
+        self.epoch += 1
+        self.routes_loaded = False
+        self.routes = []
+        self.active_route = None
+        self.warming = False
+        self.signing_out = False
+        self.banner.hide()
+        self.account.clear()
+        self.debug_page.clear()
+        self.preview.clear_text()
+        self.preview.run_send.setEnabled(True)
+        self.set_semantic_library({"rules": {}, "groups": {}}, reload_routes=False)
+        self.preview.reset_policy()
+        self.route_page.update()
+        self.update_navigation()
+        self.auth.setEnabled(self.gateway.state in READY)
+        self.navigate("overview")
+        self.overview.update()
+
+    def closeEvent(self, event):
+        if self.close_ready:
+            super().closeEvent(event)
+            return
+        event.ignore()
+        if self.closing:
+            return
+        self.closing = True
+        self.gateway.timer.stop()
+        self.centralWidget().setEnabled(False)
+        self.top_status.setText("正在关闭控制台…")
+
+        def stop(*_):
+            if self.gateway.owns_process:
+                self.gateway.stop()
+            else:
+                self.finish_close()
+
+        if self.identity and self.gateway.state in READY:
+            self.gateway.request("POST", "/auth/logout", stop, token=self.identity["token"], timeout=2500)
+        else:
+            stop()
+
+    def finish_close(self):
+        self.close_ready = True
+        QTimer.singleShot(0, self.close)

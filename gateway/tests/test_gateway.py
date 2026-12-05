@@ -1,0 +1,234 @@
+import json
+import os
+import unittest
+from dataclasses import replace
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+import httpx
+
+from gateway.api import create_app
+from gateway.config import Route, Settings
+from gateway.privacy import TOKEN
+
+
+def completion(content="A reply", *, tool_arguments=None):
+    message = {"role": "assistant", "content": content}
+    if tool_arguments is not None:
+        message["tool_calls"] = [{
+            "id": "call_read",
+            "type": "function",
+            "function": {"name": "read_file", "arguments": tool_arguments},
+        }]
+    return {"id": "test_completion", "model": "provider-model", "choices": [{
+        "index": 0, "finish_reason": "tool_calls" if tool_arguments is not None else "stop", "message": message,
+    }]}
+
+
+class GatewayTests(unittest.TestCase):
+    def setUp(self):
+        self.captured = []
+        self.drop_placeholder = False
+        self.invent_placeholder = False
+        self.gate2_down = False
+        self.detect_masked_label = False
+        self.detector_calls = 0
+        self.steps = []
+        self.reply = lambda _: completion()
+        route = Route(
+            "https://provider.example/v1", "provider-model", api_key_env="PG_TEST_UPSTREAM",
+            gate3_policies=("Remove private business plans.",), restore_pii=True,
+        )
+        self.patch = patch.dict(os.environ, {"PG_TEST_UPSTREAM": "upstream-token"})
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        routes = {
+            "protected": route,
+            "rules-only": replace(route, gate2=False, gate3_policies=()),
+            "rules-and-ner": replace(route, gate3_policies=()),
+        }
+        app = create_app(Settings(routes), transport=httpx.MockTransport(self.transport), authenticated=False)
+        self.client = self.enterContext(TestClient(app))
+
+    def transport(self, request):
+        body = json.loads(request.content)
+        if request.url.path == "/detect":
+            self.detector_calls += 1
+            self.assertNotIn("authorization", request.headers)
+            if self.gate2_down:
+                return httpx.Response(503)
+            text = body["text"]
+            self.steps.append(("gate2", text))
+            start = text.find("张三")
+            findings = [] if start < 0 else [{"start": start, "end": start + 2}]
+            label = text.find("邮箱")
+            if self.detect_masked_label and label >= 0 and "@" not in text:
+                findings.append({"start": label, "end": label + 2})
+            return httpx.Response(200, json={"findings": findings})
+        self.assertEqual(request.url.host, "provider.example")
+        self.assertEqual(request.headers["authorization"], "Bearer upstream-token")
+        self.captured.append(body)
+        return httpx.Response(200, json=self.reply(body))
+
+    def analyze(self, text, policies):
+        self.assertIn("Exclude them from findings", policies[-1])
+        self.steps.append(("analyze", text))
+        if self.drop_placeholder or "cancel the unannounced contract" in text:
+            return "- Remove the unannounced contract."
+        return "- None"
+
+    def rewrite(self, text, findings):
+        self.steps.append(("rewrite", text))
+        text = text.replace("cancel the unannounced contract", "review the current plan")
+        if self.invent_placeholder:
+            return text + " [PG_ORCHID]"
+        return TOKEN.sub("", text) if self.drop_placeholder else text
+
+    def post(self, messages, **options):
+        redactor = self.client.app.state.gateway.privacy.redactor
+        redactor.analyze = self.analyze
+        redactor.rewrite = self.rewrite
+        return self.client.post("/v1/chat/completions", json={
+            "model": "protected", "messages": messages, **options,
+        })
+
+    def test_tool_result_and_response_round_trip(self):
+        def reply(body):
+            token = TOKEN.search(body["messages"][-1]["content"])[0]
+            return completion(f"Contact {token}. Additional email inbound@example.com.")
+
+        self.reply = reply
+        result = self.post([
+            {"role": "user", "content": "Please load the contact record."},
+            {"role": "assistant", **completion(None, tool_arguments='{"path":"contact.txt"}')["choices"][0]["message"]},
+            {"role": "tool", "tool_call_id": "call_read", "content": json.dumps({
+                "contact": "张三, fixture@example.com", "plan": "cancel the unannounced contract", "count": 2,
+            }, ensure_ascii=False)},
+        ], tool_choice="auto", thinking={"type": "disabled"})
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["model"], "protected")
+        sent = self.captured[0]
+        self.assertEqual(sent["model"], "provider-model")
+        last = sent["messages"][-1]
+        self.assertEqual(last["tool_call_id"], "call_read")
+        content = json.loads(last["content"])
+        self.assertNotIn("fixture@example.com", content["contact"])
+        self.assertNotIn("张三", content["contact"])
+        self.assertEqual(content["plan"], "review the current plan")
+        self.assertEqual(content["count"], 2)
+        reply_text = result.json()["choices"][0]["message"]["content"]
+        self.assertIn("张三", reply_text)
+        self.assertIn("inbound@example.com", reply_text)
+        event = self.client.get("/admin/audit").json()["events"][0]
+        self.assertEqual(event["request_id"], result.headers["x-request-id"])
+        self.assertTrue(all(event["hits"].values()))
+        self.assertNotIn("张三", json.dumps(event, ensure_ascii=False))
+        first_semantic = self.steps.index(("analyze", "张三, fixture@example.com"))
+        first_ner = next(index for index, (stage, value) in enumerate(self.steps)
+                         if stage == "gate2" and "张三" in value)
+        self.assertLess(first_semantic, first_ner)
+
+    def test_failed_detector_stops_before_upstream(self):
+        self.gate2_down = True
+        result = self.post([{"role": "user", "content": "张三"}])
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json()["error"]["code"], "detector_unavailable")
+        self.assertEqual(self.captured, [])
+
+    def test_invalid_rewrite_stops_before_upstream(self):
+        self.drop_placeholder = True
+        result = self.post([{"role": "user", "content": "Contact 张三."}])
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json()["error"]["code"], "invalid_rewrite")
+        self.assertEqual(self.captured, [])
+
+    def test_invented_placeholder_in_rewrite_stops_before_upstream(self):
+        self.invent_placeholder = True
+        result = self.post([{"role": "user", "content": "We will cancel the unannounced contract."}])
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json()["error"]["code"], "invalid_rewrite")
+        self.assertEqual(self.captured, [])
+
+    def test_recheck_ignores_uie_label_next_to_masked_value(self):
+        self.detect_masked_label = True
+        result = self.post([{"role": "user", "content": "邮箱 fixture@example.com。"}])
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertRegex(self.captured[0]["messages"][0]["content"], TOKEN)
+
+    def test_tool_call_response_preserves_arguments_or_blocks(self):
+        messages = [{"role": "user", "content": "Read the record."}]
+        self.reply = lambda _: completion(None, tool_arguments='{"path":"contact.txt"}')
+        result = self.post(messages)
+        self.assertEqual(result.status_code, 200)
+        call = result.json()["choices"][0]["message"]["tool_calls"][0]
+        self.assertEqual(call["id"], "call_read")
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"path": "contact.txt"})
+        self.reply = lambda _: completion(None, tool_arguments='{"path":"fixture@example.com"}')
+        result = self.post(messages)
+        self.assertEqual(result.status_code, 422)
+        self.assertNotIn("fixture@example.com", result.text)
+
+    def test_escaped_tool_arguments_are_checked(self):
+        self.reply = lambda _: completion(None, tool_arguments=json.dumps({"path": "张三.txt"}))
+        result = self.post([{"role": "user", "content": "Read the record."}])
+        self.assertEqual(result.status_code, 422)
+
+    def test_placeholder_is_never_restored_inside_tool_arguments(self):
+        def reply(body):
+            token = TOKEN.search(body["messages"][-1]["content"])[0]
+            arguments = json.dumps({"path": token}).replace("[", r"\u005b")
+            return completion(None, tool_arguments=arguments)
+
+        self.reply = reply
+        result = self.post([{"role": "user", "content": "fixture@example.com"}])
+        self.assertEqual(result.status_code, 422)
+        self.assertNotIn("fixture@example.com", result.text)
+
+    def test_known_value_is_masked_again_when_repeated_without_label(self):
+        value = "ExampleSecret4376"
+        result = self.post([
+            {"role": "user", "content": f'password = "{value}"'},
+            {"role": "assistant", "content": f"Stored value {value}."},
+        ], model="rules-only")
+        self.assertEqual(result.status_code, 200, result.text)
+        history = self.captured[-1]["messages"]
+        self.assertNotIn(value, history[-1]["content"])
+        self.assertEqual(TOKEN.search(history[0]["content"])[0], TOKEN.search(history[-1]["content"])[0])
+
+    def test_credential_placeholder_is_not_restored(self):
+        credential = "ExampleSecret4376"
+        self.reply = lambda body: completion(TOKEN.search(body["messages"][0]["content"])[0])
+        result = self.post([{"role": "user", "content": f'password = "{credential}"'}])
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertNotIn(credential, self.captured[0]["messages"][0]["content"])
+        self.assertNotIn(credential, result.text)
+
+    def test_api_rejects_unsupported_payloads_before_upstream(self):
+        self.assertEqual(self.client.get("/v1/models").json()["data"][0]["id"], "protected")
+        result = self.post([{"role": "user", "content": "hello"}], stream=True)
+        self.assertEqual(result.status_code, 400)
+        result = self.post([{"role": "user", "content": [{"type": "image_url", "image_url": {}}]}])
+        self.assertEqual(result.status_code, 400)
+        self.assertEqual(self.captured, [])
+
+    def test_lower_modes_use_only_the_selected_detectors(self):
+        self.gate2_down = True
+        message = [{"role": "user", "content": "张三，邮箱 fixture@example.com。"}]
+        result = self.post(message, model="rules-only")
+        self.assertEqual(result.status_code, 200, result.text)
+        sent = self.captured[-1]["messages"][0]["content"]
+        self.assertIn("张三", sent)
+        self.assertNotIn("fixture@example.com", sent)
+        self.assertEqual(self.detector_calls, 0)
+        self.assertEqual(self.post(message, model="rules-and-ner").status_code, 503)
+
+        self.gate2_down = False
+        self.drop_placeholder = True  # If Gate 3 ran, the request would now fail.
+        result = self.post(message, model="rules-and-ner")
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertNotIn("张三", self.captured[-1]["messages"][0]["content"])
+
+    def test_gate3_requires_gate2(self):
+        with self.assertRaisesRegex(ValueError, "Gate 3 requires Gate 2"):
+            Route("https://provider.example/v1", "provider-model", gate2=False,
+                  gate3_policies=("Protect internal plans.",))

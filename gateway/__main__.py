@@ -1,0 +1,39 @@
+"""Run the PrivacyGate HTTP server on the local machine."""
+
+import argparse
+from pathlib import Path
+import sys
+
+import uvicorn
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .api import create_app
+from .config import load_settings
+from .errors import GatewayError
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", help="Existing single-user settings to import on first run")
+    parser.add_argument("--data-dir", type=Path,
+                        default=Path(__file__).resolve().parent.parent / ".privacygate",
+                        help="Directory for persistent profiles and detector configuration")
+    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--manual-detectors", action="store_true", help="Use externally started local detectors")
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("Port must be between 1 and 65535.")
+    try:
+        initialized = (args.data_dir / "service.json").is_file()
+        settings = load_settings(args.config) if args.config and not initialized else None
+        app = create_app(settings, data_dir=args.data_dir, auto_detectors=not args.manual_detectors)
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+    except (OSError, ValueError, TypeError, KeyError, GatewayError) as error:
+        parser.error(str(error))
+    print(f"Harness Base URL: http://127.0.0.1:{args.port}/v1", flush=True)
+    print(f"Terminal management: {sys.executable} -m gateway.manage --port {args.port}", flush=True)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

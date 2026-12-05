@@ -1,0 +1,60 @@
+"""Serve Gate 2 in its existing Paddle environment over loopback."""
+
+import argparse
+from contextlib import asynccontextmanager
+import os
+
+from fastapi import FastAPI, Request
+from starlette.concurrency import run_in_threadpool
+import uvicorn
+
+from detection.gate2_ner import NERDetector, UIEModel
+
+from .errors import GatewayError, invalid
+from .http_json import install_errors, read_json
+
+
+def create_worker(device: str, model: str):
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.detector = NERDetector(UIEModel(device=device, model=model))
+        yield
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    install_errors(app)
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok"}
+
+    @app.post("/detect")
+    async def detect(request: Request):
+        body = await read_json(request)
+        if not isinstance(body, dict) or body.keys() != {"text"} or not isinstance(body["text"], str):
+            raise invalid("A text field is required.")
+        try:
+            findings = await run_in_threadpool(request.app.state.detector.detect, body["text"])
+        except Exception:
+            raise GatewayError(503, "detector_unavailable", "Gate 2 could not process this input.") from None
+        return {"findings": [
+            {"start": item.start, "end": item.end, "entity_type": item.entity_type} for item in findings
+        ]}
+
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8788)
+    parser.add_argument("--device", choices=("auto", "cpu", "gpu:0"), default="cpu")
+    parser.add_argument("--model", choices=("base", "finetuned"), default="base")
+    args = parser.parse_args()
+    if args.device == "cpu":
+        # Paddle probes CUDA during import, even when the predictor will use CPU.
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    app = create_worker(args.device, args.model)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

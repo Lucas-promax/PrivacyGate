@@ -7,7 +7,7 @@ conda activate /home/lenovo/PrivacyGate/conda_envs/miniagent
 cd /home/lenovo/PrivacyGate/workspace1
 ```
 
-启动前，在 `MiniAgent/.miniagent/settings.json` 中配置模型的 `model`、`base_url`、`api_key`。该路径相对于项目根目录，与启动目录无关。
+启动前，在 `MiniAgent/.miniagent/settings.json` 中配置模型的 `model` 和 `base_url`。外部模型还需要 `api_key`，连接本地 PrivacyGate 等无需鉴权的回环服务时可省略。配置文件路径相对于项目根目录。
 
 ## 终端命令
 

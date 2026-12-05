@@ -47,6 +47,13 @@ class TestAdversarialRedaction(unittest.TestCase):
             self.assertEqual(self.redactor.redact("private data", "Remove private data", iterations=2), "")
         self.assertEqual(send.call_count, 2)
 
+    def test_skip_unchanged_returns_original_after_analysis(self):
+        redactor = AdversarialRedactor(self.client, skip_unchanged=True)
+        with patch.object(self.client._opener, "open", return_value=completion("- None")) as send:
+            result = redactor.redact("unchanged text", "Remove private data")
+        self.assertEqual(result, "unchanged text")
+        self.assertEqual(send.call_count, 1)
+
     def test_truncated_analysis_does_not_start_rewrite(self):
         with patch.object(self.client._opener, "open", return_value=completion("sensitive", finish_reason="length")) as send:
             with self.assertRaisesRegex(RedactionError, "analysis failed.*token limit"):

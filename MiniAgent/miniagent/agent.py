@@ -5,7 +5,7 @@ from typing import TypedDict
 import httpx
 from langgraph.graph import END, START, StateGraph
 
-from .config import api_key
+from .config import api_key, is_loopback
 from .workspace import SCHEMAS
 
 
@@ -36,10 +36,12 @@ class ChatClient:
 
     def complete(self, request):
         """接收请求字典，调用模型并返回助手消息，网络或协议错误向上抛出。"""
-        with httpx.Client(timeout=120, transport=self.transport) as client:
+        key = api_key(self.config)
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        with httpx.Client(timeout=120, transport=self.transport, trust_env=not is_loopback(self.config)) as client:
             response = client.post(
                 self.config["base_url"].rstrip("/") + "/chat/completions",
-                headers={"Authorization": f"Bearer {api_key(self.config)}"}, json=request)
+                headers=headers, json=request)
             response.raise_for_status()
             message = response.json()["choices"][0]["message"]
         # 保留服务商要求在后续工具请求中回传的 reasoning_content 字段。

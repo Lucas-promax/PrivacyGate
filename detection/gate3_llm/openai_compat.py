@@ -2,10 +2,14 @@
 
 import json
 import math
+from contextvars import ContextVar
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+completion_observer = ContextVar("gate3_completion_observer", default=None)
 
 
 class ChatCompletionError(RuntimeError):
@@ -56,15 +60,28 @@ class OpenAIChatClient:
             "stream": False,
         }
         request = Request(self._endpoint, json.dumps(body, ensure_ascii=False).encode("utf-8"), self._headers)
+        observer = completion_observer.get()
+        step = None
+        if observer is not None:
+            fields = json.loads(user)
+            step = {"stage": "gate3_analysis" if "policies" in fields else "gate3_rewrite",
+                    "request": body}
+            observer.append(step)
         try:
             with self._opener.open(request, timeout=self._timeout) as response:
                 payload = json.load(response)
         except HTTPError as error:
             error.close()
+            if step is not None:
+                step["error"] = f"HTTP {error.code}"
             raise ChatCompletionError(f"Chat Completions returned HTTP {error.code}") from None
         except (OSError, HTTPException) as error:
+            if step is not None:
+                step["error"] = type(error).__name__
             raise ChatCompletionError(f"Chat Completions request failed ({type(error).__name__})") from None
         except (ValueError, RecursionError):
+            if step is not None:
+                step["error"] = "invalid_response_json"
             raise ChatCompletionError("Chat Completions returned invalid JSON") from None
 
         try:
@@ -73,7 +90,12 @@ class OpenAIChatClient:
             message = choice["message"]
             content = message["content"]
         except (KeyError, IndexError, TypeError):
+            if step is not None:
+                step["error"] = "invalid_response_shape"
             raise ChatCompletionError("Chat Completions returned an invalid response") from None
+        if step is not None:
+            step["output"] = content
+            step["finish_reason"] = finish_reason
         if finish_reason == "length":
             raise ChatCompletionError("Chat Completions reached the output or context token limit")
         if finish_reason != "stop" or message.get("refusal") or message.get("tool_calls"):

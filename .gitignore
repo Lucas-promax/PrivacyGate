@@ -9,6 +9,10 @@ MiniAgent/.miniagent/sessions/
 /docs/*
 /AGENT.md
 /temp
+.design
+/.agents
+/.aws
+/.codex
 
 # workspace for agent
 workspace1
@@ -29,3 +33,6 @@ workspace1
 # Reproducible local training data and checkpoints
 /train/train_uie/data/**/*.jsonl
 /train/train_uie/checkpoint/
+
+# Local PrivacyGate profiles and databases
+/.privacygate/

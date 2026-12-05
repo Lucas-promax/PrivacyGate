@@ -1,0 +1,495 @@
+"""Overview, upstream route configuration, and per-account harness access."""
+
+from base64 import b64encode
+import json
+from time import monotonic
+from urllib.parse import quote
+
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt
+from PySide6.QtGui import QImageIOHandler, QImageReader
+from PySide6.QtWidgets import (
+    QButtonGroup, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLineEdit,
+    QMessageBox, QTabWidget, QVBoxLayout, QWidget,
+)
+
+from .dialogs import PolicyDialog, RouteDialog
+from .motion import AvatarButton, icon
+from .semantic import item_name
+from .widgets import (
+    LEVELS, MAPPING_MODES, MODES, SelectBox, button, card, date_time, editor, fill_table, label, page, table,
+)
+
+
+def route_path(alias):
+    return "/account/routes/" + quote(alias, safe="")
+
+
+def active_route(app):
+    return next((route for route in app.routes if route["alias"] == app.active_route), None)
+
+
+class Overview:
+    def __init__(self, app):
+        self.app = app
+        self.view, layout = page("网关总览", "查看本地网关状态，管理当前上游使用的隐私处理策略。")
+        hero, box = card(role="hero")
+        header = QHBoxLayout()
+        header.addWidget(label("本地接入地址", "heroTitle"))
+        header.addStretch()
+        self.state = label("", "heroBadge")
+        header.addWidget(self.state)
+        box.addLayout(header)
+        address_row = QHBoxLayout()
+        address = label(app.gateway.endpoint, "endpoint", wrap=True)
+        address.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        address_row.addWidget(address, 1)
+        copy = button("复制地址", lambda: app.copy(app.gateway.endpoint, "网关地址已复制。"), "heroPrimary")
+        copy.setIcon(icon("copy", "#4834a2", 19))
+        address_row.addWidget(copy)
+        box.addLayout(address_row)
+        controls = QHBoxLayout()
+        self.detail = label("", "heroText", wrap=True)
+        controls.addWidget(self.detail, 1)
+        self.service_action = button("启动网关", self.toggle_service, "heroSecondary")
+        controls.addWidget(self.service_action)
+        box.addLayout(controls)
+        layout.addWidget(hero)
+
+        policy, box = card()
+        header = QHBoxLayout()
+        header.addWidget(label("隐私处理策略", "sectionTitle"))
+        header.addStretch()
+        self.active = label("", "badge", wrap=True)
+        header.addWidget(self.active)
+        box.addLayout(header)
+        segments = QHBoxLayout()
+        segments.setSpacing(9)
+        self.level_group = QButtonGroup(self.view)
+        for level, (name, _) in LEVELS.items():
+            item = button(name, lambda checked=False, number=level: self.change_level(number), "segment")
+            item.setCheckable(True)
+            self.level_group.addButton(item, level)
+            segments.addWidget(item)
+        box.addLayout(segments)
+        self.policy_description = label("", "muted", wrap=True)
+        box.addWidget(self.policy_description)
+        self.semantic_description = label("", "muted", wrap=True)
+        box.addWidget(self.semantic_description)
+        self.gates = []
+        row = QHBoxLayout()
+        for gate in ("Gate 1 · 正则", "Gate 2 · 实体", "Gate 3 · 语义"):
+            badge = label(gate, "badge")
+            self.gates.append((gate, badge))
+            row.addWidget(badge)
+        row.addStretch()
+        box.addLayout(row)
+        self.change = button("编辑隐私策略", self.edit_active)
+        self.warm = button("预热检测器", self.warm_up)
+        row = QHBoxLayout()
+        row.addWidget(self.change)
+        row.addWidget(self.warm)
+        row.addStretch()
+        box.addLayout(row)
+        layout.addWidget(policy)
+
+        setup, box = card("接入 Harness")
+        box.addWidget(label("在客户端填写网关地址和模型名 default，再使用我的账号中生成的接入令牌。", "muted", wrap=True))
+        box.addWidget(label("适用协议 · OpenAI 兼容的非流式 Chat Completions", "muted", wrap=True))
+        actions = QHBoxLayout()
+        self.account = button("管理接入令牌", lambda: app.navigate("account"), "primary")
+        self.routes = button("配置上游路由", lambda: app.navigate("routes"))
+        actions.addWidget(self.account)
+        actions.addWidget(self.routes)
+        actions.addStretch()
+        box.addLayout(actions)
+        layout.addWidget(setup)
+        layout.addStretch()
+
+    def update(self):
+        status = self.app.gateway.state
+        self.state.setText({
+            "checking": "正在检查", "starting": "正在启动", "stopping": "正在停止",
+            "local": "运行中", "attached": "已连接本机网关", "offline": "未运行",
+            "unresponsive": "服务无响应", "failed": "启动失败", "occupied": "端口已占用",
+        }[status])
+        self.detail.setText(self.app.gateway.detail or "供 Harness 连接的 OpenAI 兼容 API")
+        owned = self.app.gateway.owns_process and status in {"local", "unresponsive"}
+        self.service_action.setText("停止网关" if owned else "检查连接" if self.app.gateway.args.connect_only
+                                    or status in {"attached", "occupied"} else "启动网关")
+        self.service_action.setEnabled(status not in {"checking", "starting", "stopping"})
+        can_configure = self.app.can_manage
+        route = active_route(self.app)
+        self.active.setText(f"当前上游 · {route['alias']}" if route else "未配置上游")
+        current = route["level"] if route else 0
+        self.level_group.setExclusive(False)
+        for item in self.level_group.buttons():
+            item.setChecked(self.level_group.id(item) == current)
+            item.setEnabled(bool(route) and can_configure)
+        self.level_group.setExclusive(True)
+        self.policy_description.setText(
+            f"{LEVELS[current][1]}  {MODES[route['mode']]}" if route else "保存第一条上游后，即可调整检测强度。",
+        )
+        if current == 3:
+            refs = route.get("semantic_refs", [])
+            names = [item_name(self.app.semantic_library, key) for key in refs]
+            description = "、".join(name for key, name in zip(refs, names) if name != key)
+            self.semantic_description.setText(f"语义规则 · {description}" if description else
+                                              "语义规则 · 已从规则库选择" if refs else
+                                              f"语义规则 · 已保存 {len(route['policies'])} 条原有规则")
+        self.semantic_description.setVisible(current == 3)
+        for number, (title, badge) in enumerate(self.gates, 1):
+            enabled = number <= current
+            badge.setText(f"{title} {'已启用' if enabled else '未启用'}")
+            role = "successBadge" if enabled else "badge"
+            if badge.objectName() != role:
+                badge.setObjectName(role)
+                badge.style().unpolish(badge)
+                badge.style().polish(badge)
+        self.change.setEnabled(bool(route) and can_configure)
+        self.warm.setEnabled(bool(route) and can_configure and current > 1 and not self.app.warming)
+        self.routes.setEnabled(can_configure)
+        self.account.setEnabled(self.app.gateway.state in {"local", "attached"})
+
+    def toggle_service(self):
+        gateway = self.app.gateway
+        if gateway.owns_process:
+            gateway.stop()
+        elif gateway.args.connect_only or gateway.state in {"attached", "occupied"}:
+            gateway.probe()
+        else:
+            gateway.launch()
+
+    def edit_active(self):
+        route = active_route(self.app)
+        if route:
+            self.edit_policy(route, route["level"])
+
+    def edit_policy(self, route, level):
+        dialog = PolicyDialog(self.app, route, level)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.app.reload_routes("隐私策略已更新。")
+        dialog.deleteLater()
+
+    def change_level(self, level):
+        route = active_route(self.app)
+        self.update()
+        if not route:
+            return
+        if level == 3:
+            self.edit_policy(route, level)
+        elif route["level"] != level:
+            self.app.request("PUT", route_path(route["alias"]), body={"level": level},
+                             callback=lambda _: self.app.reload_routes("隐私策略已更新。"))
+
+    def warm_up(self):
+        self.app.warming = True
+        self.update()
+
+        def done():
+            self.app.warming = False
+            self.update()
+
+        def result(payload):
+            self.app.notice("所需检测器已就绪。" if payload["auto_detectors"]
+                            else "网关使用手动启动的检测器。")
+
+        self.app.request("POST", "/account/warmup", callback=result, settled=done, timeout=130000)
+
+
+class Routes:
+    def __init__(self, app):
+        self.app = app
+        self.view, layout = page("上游路由与密钥", "保存多个 OpenAI 兼容上游，为每条路由设置检测策略。")
+        actions = QHBoxLayout()
+        actions.addWidget(button("新增上游", lambda: self.edit_route(), "primary"))
+        actions.addWidget(button("刷新", lambda: app.reload_routes()))
+        actions.addStretch()
+        layout.addLayout(actions)
+        self.listing = QVBoxLayout()
+        self.listing.setSpacing(11)
+        layout.addLayout(self.listing)
+        layout.addStretch()
+
+    def update(self):
+        while self.listing.count():
+            widget = self.listing.takeAt(0).widget()
+            widget.setParent(None)
+            widget.deleteLater()
+        if not self.app.routes:
+            frame, box = card("还没有上游")
+            box.addWidget(label("新增第一条路由后，它会成为 default 使用的上游。", "muted", wrap=True))
+            self.listing.addWidget(frame)
+        for route in self.app.routes:
+            alias = route["alias"]
+            current = alias == self.app.active_route
+            frame, box = card(role="routeActive" if current else "card")
+            heading = QHBoxLayout()
+            heading.addWidget(label(alias, "sectionTitle", wrap=True), 1)
+            if current:
+                heading.addWidget(label("当前上游", "successBadge"))
+            else:
+                heading.addWidget(button("设为当前", lambda checked=False, name=alias: self.activate(name), "primary"))
+            heading.addWidget(button("编辑", lambda checked=False, data=route: self.edit_route(data)))
+            heading.addWidget(button("移除", lambda checked=False, name=alias: self.remove(name), "danger"))
+            box.addLayout(heading)
+            endpoint = label(f"{route['model']}  ·  {route['base_url']}", wrap=True)
+            endpoint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            box.addWidget(endpoint)
+            key = "Key 已保存" if route["has_api_key"] else "无 Key"
+            box.addWidget(label(f"{LEVELS[route['level']][0]}  ·  {MODES[route['mode']]}  ·  {key}", "muted", wrap=True))
+            self.listing.addWidget(frame)
+
+    def edit_route(self, route=None):
+        dialog = RouteDialog(self.app, route)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.app.reload_routes("上游路由已保存。")
+        dialog.deleteLater()
+
+    def activate(self, alias):
+        self.app.request("POST", "/account/active-route", body={"alias": alias},
+                         callback=lambda _: self.app.reload_routes(f"当前上游已切换为 {alias}。"))
+
+    def remove(self, alias):
+        answer = QMessageBox.question(self.app, "移除上游", f"确认移除 {alias} 和该路由保存的 Key？")
+        if answer == QMessageBox.StandardButton.Yes:
+            self.app.request("DELETE", route_path(alias),
+                             callback=lambda _: self.app.reload_routes("已移除上游路由。"))
+
+
+class Account:
+    def __init__(self, app):
+        self.app = app
+        self.items = []
+        self.profile_fetched_at = None
+        self.avatar_busy = False
+        self.view, layout = page("我的账号", "管理你的头像、账号档案和 Harness 接入令牌。")
+        profile, box = card()
+        row = QHBoxLayout()
+        row.setSpacing(18)
+        self.photo = AvatarButton(84, self.choose_avatar)
+        self.photo.setAccessibleName("更换头像")
+        self.photo.setToolTip("更换头像")
+        row.addWidget(self.photo)
+        info = QVBoxLayout()
+        info.setSpacing(6)
+        self.username = label("", "sectionTitle", wrap=True)
+        self.profile = label("", "muted", wrap=True)
+        info.addWidget(self.username)
+        info.addWidget(self.profile)
+        row.addLayout(info, 1)
+        box.addLayout(row)
+        row = QHBoxLayout()
+        self.upload = button("更换头像", self.choose_avatar)
+        self.reset = button("恢复默认头像", lambda: self.save_avatar(None))
+        row.addWidget(self.upload)
+        row.addWidget(self.reset)
+        row.addStretch()
+        row.addWidget(button("切换账号", lambda: app.sign_out(switch=True)))
+        row.addWidget(button("退出登录", app.sign_out))
+        box.addLayout(row)
+        layout.addWidget(profile)
+        preferences, box = card("隐私处理设置")
+        options = QHBoxLayout()
+        options.addWidget(label("Gate 3 处理失败时"))
+        self.gate3_failure = SelectBox()
+        self.gate3_failure.addItem("忽视并发送", "ignore")
+        self.gate3_failure.addItem("人工修改", "manual")
+        self.gate3_failure.setEnabled(False)
+        options.addWidget(self.gate3_failure, 1)
+        self.save_gate3 = button("保存设置", self.save_gate3_failure, "primary")
+        self.save_gate3.setEnabled(False)
+        options.addWidget(self.save_gate3)
+        box.addLayout(options)
+        box.addWidget(label("改写成功时直接发送脱敏稿。忽视并发送会跳过失败的 Gate 3，仍执行 L1/L2；人工修改会暂停请求并显示千问的判断。", "muted", wrap=True))
+        layout.addWidget(preferences)
+        tokens, box = card("Harness 接入令牌")
+        box.addWidget(label("为不同客户端分别生成令牌。完整令牌会在创建时显示一次。", "muted", wrap=True))
+        actions = QHBoxLayout()
+        actions.addWidget(button("生成接入令牌", self.create, "primary"))
+        actions.addWidget(button("刷新", self.refresh))
+        self.revoke = button("撤销所选令牌", self.revoke_selected, "danger")
+        self.revoke.setEnabled(False)
+        actions.addWidget(self.revoke)
+        actions.addStretch()
+        box.addLayout(actions)
+        self.table = table(("名称", "创建时间", "令牌 ID"))
+        self.table.itemSelectionChanged.connect(
+            lambda: self.revoke.setEnabled(self.table.currentRow() >= 0 and bool(self.table.selectedItems())),
+        )
+        box.addWidget(self.table, 1)
+        layout.addWidget(tokens, 1)
+
+    def clear(self):
+        self.items = []
+        self.profile_fetched_at = None
+        self.avatar_busy = False
+        self.username.clear()
+        self.profile.clear()
+        self.gate3_failure.setCurrentIndex(0)
+        self.gate3_failure.setEnabled(False)
+        self.save_gate3.setEnabled(False)
+        self.show_avatar()
+        self.table.clearSelection()
+        fill_table(self.table, [])
+        self.revoke.setEnabled(False)
+
+    def enter(self):
+        if self.profile_fetched_at is None or monotonic() - self.profile_fetched_at > 10:
+            self.refresh()
+        else:
+            self.refresh_tokens()
+
+    def refresh(self):
+        if not self.app.can_manage:
+            return
+        self.username.setText(self.app.identity["username"])
+        path = f"/admin/profiles/{self.app.identity['profile_id']}"
+        self.app.request("GET", path, callback=self.show_profile)
+        self.refresh_tokens()
+
+    def refresh_tokens(self):
+        self.app.request("GET", "/account/tokens", callback=self.show_tokens)
+
+    def show_profile(self, profile):
+        self.profile_fetched_at = monotonic()
+        mode = MAPPING_MODES[profile["effective_mapping_mode"]]
+        self.profile.setText(f"档案 {profile['id']}  ·  映射方式 {mode}")
+        self.gate3_failure.setCurrentIndex(self.gate3_failure.findData(profile.get("gate3_failure", "ignore")))
+        self.gate3_failure.setEnabled(True)
+        self.save_gate3.setEnabled(True)
+
+    def save_gate3_failure(self):
+        path = f"/admin/profiles/{self.app.identity['profile_id']}"
+        self.save_gate3.setEnabled(False)
+
+        def saved(profile):
+            self.show_profile(profile)
+            self.app.notice("Gate 3 失败处理设置已保存。")
+
+        self.app.request("PATCH", path, body={"gate3_failure": self.gate3_failure.currentData()},
+                         callback=saved, settled=lambda: self.save_gate3.setEnabled(True))
+
+    def show_avatar(self):
+        username = self.app.identity["username"] if self.app.identity else ""
+        self.photo.set_avatar(username, self.app.avatar)
+        changeable = bool(username) and not self.avatar_busy
+        self.photo.setEnabled(changeable)
+        self.upload.setEnabled(changeable)
+        self.reset.setEnabled(changeable and not self.app.avatar.isNull())
+
+    def choose_avatar(self):
+        file, _ = QFileDialog.getOpenFileName(self.app, "选择头像", "", "图片 (*.png *.jpg *.jpeg *.webp)")
+        if not file:
+            return
+        reader = QImageReader(file)
+        reader.setAutoTransform(True)
+        size = reader.size()
+        if not size.isValid() or size.width() * size.height() > 25_000_000:
+            self.app.notice("请选择可读取的图片，尺寸不超过 2500 万像素。", error=True)
+            return
+        if max(size.width(), size.height()) > 512 and reader.supportsOption(QImageIOHandler.ImageOption.ScaledSize):
+            size.scale(512, 512, Qt.AspectRatioMode.KeepAspectRatio)
+            reader.setScaledSize(size)
+        image = reader.read()
+        if image.isNull():
+            self.app.notice("这张头像无法读取。", error=True)
+            return
+        side = min(image.width(), image.height())
+        image = image.copy((image.width() - side) // 2, (image.height() - side) // 2, side, side)
+        image = image.scaled(192, 192, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        data = QByteArray()
+        buffer = QBuffer(data)
+        written = buffer.open(QIODevice.OpenModeFlag.WriteOnly) and image.save(buffer, "PNG")
+        buffer.close()
+        if not written:
+            self.app.notice("头像处理失败。", error=True)
+            return
+        self.save_avatar(b64encode(bytes(data)).decode("ascii"))
+
+    def save_avatar(self, image):
+        if not self.app.can_manage or self.avatar_busy:
+            return
+        self.avatar_busy = True
+        self.app.avatar_request += 1
+        version = self.app.avatar_request
+        self.show_avatar()
+
+        def complete():
+            self.avatar_busy = False
+            self.show_avatar()
+
+        def saved(payload):
+            self.app.show_avatar(payload, version)
+            self.app.notice("头像已更新。" if image else "已恢复默认头像。")
+
+        self.app.request("PUT", "/account/avatar", body={"image": image}, callback=saved, settled=complete)
+
+    def show_tokens(self, payload):
+        items = payload["tokens"]
+        if items == self.items:
+            return
+        self.items = items
+        self.table.clearSelection()
+        fill_table(self.table, [(item["label"], date_time(item["created_at"]), item["id"]) for item in self.items])
+
+    def create(self):
+        name, accepted = QInputDialog.getText(self.app, "生成接入令牌", "Harness 名称或用途", text="我的客户端")
+        if accepted and name.strip():
+            self.app.request("POST", "/account/tokens", body={"label": name.strip()}, callback=self.show_secret)
+
+    def show_secret(self, token):
+        self.refresh_tokens()
+        credential = {"base_url": self.app.gateway.endpoint, "model": "default", "api_key": token["token"]}
+        content = json.dumps({"privacygate": credential}, ensure_ascii=False, indent=2)
+        dialog = QDialog(self.app)
+        dialog.setWindowTitle("PrivacyGate 接入令牌")
+        dialog.setMinimumWidth(640)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+        layout.addWidget(label("Harness 接入配置", "dialogTitle"))
+        layout.addWidget(label("请将接入令牌存入客户端。关闭窗口后无法再次查看完整值。", "muted", wrap=True))
+        tabs = QTabWidget()
+        generic = QWidget()
+        form = QFormLayout(generic)
+        form.setContentsMargins(14, 17, 14, 17)
+        for title, value in (("Base URL", credential["base_url"]), ("模型", credential["model"]), ("接入令牌", token["token"])):
+            field = QLineEdit(value)
+            field.setReadOnly(True)
+            row = QHBoxLayout()
+            row.addWidget(field, 1)
+            row.addWidget(button("复制", lambda checked=False, text=value: self.app.copy(text, "已复制。")))
+            form.addRow(title, row)
+        tabs.addTab(generic, "通用配置")
+        example = QWidget()
+        example_layout = QVBoxLayout(example)
+        example_layout.setContentsMargins(14, 14, 14, 14)
+        example_layout.addWidget(label("将 privacygate 条目加入 MiniAgent 的 models 配置。", "muted", wrap=True))
+        output = editor(readonly=True, height=190)
+        output.setPlainText(content)
+        example_layout.addWidget(output)
+        example_layout.addWidget(button("复制 MiniAgent 配置", lambda: self.app.copy(content, "接入配置已复制。")))
+        tabs.addTab(example, "MiniAgent 示例")
+        layout.addWidget(tabs, 1)
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(button("完成", dialog.accept, "primary"))
+        layout.addLayout(row)
+        dialog.exec()
+        output.clear()
+        dialog.deleteLater()
+
+    def revoke_selected(self):
+        row = self.table.currentRow()
+        if not 0 <= row < len(self.items):
+            return
+        token = self.items[row]
+        confirm = QMessageBox(self.app)
+        confirm.setWindowTitle("撤销令牌")
+        confirm.setTextFormat(Qt.TextFormat.PlainText)
+        confirm.setText(f"确认撤销 {token['label']} 的接入权限？")
+        confirm.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        confirm.setDefaultButton(QMessageBox.StandardButton.No)
+        if confirm.exec() == QMessageBox.StandardButton.Yes:
+            self.app.request("DELETE", "/account/tokens/" + token["id"], callback=lambda _: self.refresh_tokens())
+        confirm.deleteLater()

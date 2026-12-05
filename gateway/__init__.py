@@ -1,0 +1,1 @@
+"""Local PrivacyGate model gateway."""

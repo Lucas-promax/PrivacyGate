@@ -1,0 +1,19 @@
+{
+  "gate2": {
+    "url": "http://127.0.0.1:8788"
+  },
+  "gate3": {
+    "base_url": "http://127.0.0.1:8080/v1",
+    "model": "qwen3-4b-instruct-2507"
+  },
+  "routes": {
+    "protected-chat": {
+      "base_url": "https://api.example.com/v1",
+      "model": "replace-with-upstream-model",
+      "api_key_env": "PRIVACYGATE_UPSTREAM_KEY",
+      "gate2": true,
+      "gate3_policies": ["泛化未公开的业务计划、客户信息及内部财务细节。"],
+      "tool_calls": true
+    }
+  }
+}

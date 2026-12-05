@@ -1,0 +1,379 @@
+"""Request-scoped masking and policy-driven local semantic redaction."""
+
+from collections import Counter
+from contextvars import ContextVar
+from dataclasses import dataclass
+import json
+import re
+from uuid import uuid4
+
+import httpx
+
+from detection.gate1_rules import RuleDetector, TextDocument
+from detection.gate2_ner.entities import PROMPT_TYPES
+from detection.gate3_llm import AdversarialRedactor, OpenAIChatClient, RedactionError
+
+from .config import Gate2Settings, Gate3Settings, Route
+from .errors import GatewayError
+
+TOKEN = re.compile(r"\[PG_[0-9a-f]{12}_[0-9]+\]")
+PLACEHOLDER_MARKER = re.compile(r"\[PG_[^\]\r\n]*\]", re.IGNORECASE | re.ASCII)
+IGNORE_TOKENS = "Existing [PG_...] placeholders are already redacted. Exclude them from findings."
+UNPLANNED = object()
+detector_steps = ContextVar("preview_detector_steps", default=None)
+PRESERVE_TOKENS = (
+    "Preserve every existing [PG_...] placeholder exactly and do not add placeholders. "
+    "These placeholders are already redacted. Copy each placeholder verbatim, including "
+    "its brackets and identifier, as many times as it appears in the source text."
+)
+
+
+@dataclass(frozen=True)
+class Span:
+    start: int
+    end: int
+    restorable: bool
+    entity_type: str = "pii"
+
+
+def merge_spans(spans: list[Span], text_length: int) -> list[Span]:
+    merged: list[Span] = []
+    for span in sorted(spans, key=lambda item: (item.start, item.end)):
+        if not (type(span.start) is type(span.end) is int and 0 <= span.start < span.end <= text_length):
+            raise ValueError("Invalid detector span")
+        if merged and span.start < merged[-1].end:
+            previous = merged.pop()
+            entity_type = span.entity_type if previous.restorable and not span.restorable else previous.entity_type
+            span = Span(previous.start, max(previous.end, span.end), previous.restorable and span.restorable,
+                        entity_type)
+        merged.append(span)
+    return merged
+
+
+def privacy_error(code: str = "detector_unavailable") -> GatewayError:
+    if code == "unsafe_content":
+        return GatewayError(422, code, "Sensitive content cannot be safely changed in this field.")
+    return GatewayError(503, code, "A required privacy check did not produce a usable result.")
+
+
+class RemoteNER:
+    def __init__(self, client: httpx.Client, settings: Gate2Settings):
+        self.client = client
+        self.settings = settings
+
+    def detect(self, text: str) -> list[Span]:
+        response = self.client.post(
+            self.settings.url.rstrip("/") + "/detect", json={"text": text},
+            timeout=self.settings.timeout,
+        )
+        response.raise_for_status()
+        findings = response.json()["findings"]
+        if not isinstance(findings, list):
+            raise ValueError("Invalid NER response")
+        return [Span(item["start"], item["end"], True, item.get("entity_type", "pii")) for item in findings]
+
+
+class PrivacyEngine:
+    def __init__(self, rules, ner, redactor):
+        self.rules = rules
+        self.ner = ner
+        self.redactor = redactor
+
+    @classmethod
+    def configured(cls, client, gate2: Gate2Settings, gate3: Gate3Settings):
+        redactor = AdversarialRedactor(
+            OpenAIChatClient(
+                base_url=gate3.base_url, model=gate3.model, timeout=gate3.timeout,
+            ),
+            rewrite_guidance=PRESERVE_TOKENS,
+            skip_unchanged=True,
+        )
+        return cls(RuleDetector(), RemoteNER(client, gate2), redactor)
+
+    def spans(self, text: str, route: Route, counts: Counter, *, structural: bool = False,
+              report=None, phase="detect") -> list[Span]:
+        if not text.strip():
+            return []
+        steps = detector_steps.get()
+        step = None
+        try:
+            if steps is not None:
+                step = {"stage": "gate1", "phase": phase, "input": text}
+                steps.append(step)
+            placeholders = [match.span() for match in TOKEN.finditer(text)]
+            hits = [
+                hit for hit in self.rules.detect(TextDocument("payload", text))
+                if not any(start <= hit.start < hit.end <= end for start, end in placeholders)
+            ]
+            counts["gate1"] += len(hits)
+            spans = [Span(hit.start, hit.end, hit.category == "pii", hit.entity_type.lower()) for hit in hits]
+            if step is not None:
+                step["hits"] = [{"value": text[span.start:span.end], "range": [span.start, span.end],
+                                 "type": span.entity_type} for span in spans]
+            if report:
+                report("gate1", spans)
+            if route.gate2 and not structural:
+                ner_text = TOKEN.sub(lambda match: " " * len(match[0]), text)
+                if steps is not None:
+                    step = {"stage": "gate2", "phase": phase, "input": ner_text}
+                    steps.append(step)
+                ner = self.ner.detect(ner_text) if ner_text.strip() else []
+                # UIE can return the prompt label itself once its value is masked.
+                ner = [span for span in ner if not (
+                    type(span.start) is type(span.end) is int
+                    and 0 <= span.start < span.end <= len(text)
+                    and text[span.start:span.end] in PROMPT_TYPES
+                    and any(span.end <= start and not text[span.end:start].strip(" \t:：")
+                            for start, _ in placeholders)
+                )]
+                counts["gate2"] += len(ner)
+                if step is not None:
+                    step["hits"] = [{"value": text[span.start:span.end], "range": [span.start, span.end],
+                                     "type": span.entity_type} for span in ner]
+                if report:
+                    report("gate2", ner)
+                spans.extend(ner)
+            return merge_spans(spans, len(text))
+        except Exception:
+            if step is not None:
+                step["error"] = "detector_error"
+            raise privacy_error() from None
+
+    def analyze(self, text: str, route: Route) -> str | None:
+        try:
+            findings = self.redactor.analyze(text, (*route.gate3_policies, IGNORE_TOKENS))
+        except RedactionError:
+            raise privacy_error("gate3_error") from None
+        if not isinstance(findings, str) or not findings.strip():
+            raise privacy_error("invalid_analysis")
+        return None if findings.strip().casefold() == "- none" else findings
+
+    def redact(self, text: str, findings: str, route: Route, *, diagnostics=None) -> str:
+        if diagnostics is not None:
+            diagnostics.update(candidate=None, result="model_error", hits={})
+        try:
+            revised = self.redactor.rewrite(text, findings)
+        except RedactionError:
+            raise privacy_error("gate3_error") from None
+        if diagnostics is not None and isinstance(revised, str):
+            diagnostics["candidate"] = revised
+        if not isinstance(revised, str) or not revised.strip():
+            result = "empty"
+        elif revised == text:
+            result = "unchanged"
+        elif Counter(PLACEHOLDER_MARKER.findall(text)) != Counter(PLACEHOLDER_MARKER.findall(revised)):
+            result = "placeholders_changed"
+        else:
+            counts = Counter()
+            if diagnostics is not None:
+                diagnostics["result"] = "recheck_error"
+            remaining = self.spans(revised, route, counts, phase="recheck")
+            result = "sensitive_content" if remaining else "passed"
+            if diagnostics is not None:
+                diagnostics["hits"] = dict(counts)
+        if diagnostics is not None:
+            diagnostics["result"] = result
+        if result != "passed":
+            raise privacy_error("invalid_rewrite")
+        return revised
+
+
+class PrivacyContext:
+    def __init__(self, engine: PrivacyEngine, route: Route,
+                 restore_values: dict[str, str] | None = None, entity_types: dict[str, str] | None = None,
+                 *, trace=None, rewrite_diagnostics=None):
+        self.engine = engine
+        self.route = route
+        self.counts = Counter(gate1=0, gate2=0, gate3=0)
+        self.prefix = uuid4().hex[:12]
+        self.restore_values = dict(restore_values or {})
+        self.entity_types = dict(entity_types or {})
+        self.tokens = {value: token for token, value in self.restore_values.items()}
+        self.nonrestorable: set[str] = set()
+        self.trace = trace
+        self.rewrite_diagnostics = rewrite_diagnostics
+
+    def _token(self, value: str, restorable: bool, entity_type: str) -> str:
+        if value not in self.tokens:
+            self.tokens[value] = f"[PG_{self.prefix}_{len(self.tokens) + 1}]"
+        token = self.tokens[value]
+        if not restorable:
+            self.nonrestorable.add(token)
+            self.restore_values.pop(token, None)
+            self.entity_types.pop(token, None)
+        elif token not in self.nonrestorable:
+            self.restore_values[token] = value
+            self.entity_types.setdefault(token, entity_type)
+        if self.trace:
+            self.trace.tokens[token] = entity_type
+        return token
+
+    def _mask(self, text: str, spans: list[Span], *, outgoing: bool) -> str:
+        parts = []
+        cursor = 0
+        for span in spans:
+            parts.append(text[cursor:span.start])
+            parts.append(self._token(text[span.start:span.end], outgoing and span.restorable, span.entity_type))
+            cursor = span.end
+        return "".join((*parts, text[cursor:]))
+
+    def _semantic_plan(self, value):
+        if isinstance(value, str):
+            return self._analyze(value, "tool_output")
+        if isinstance(value, list):
+            return [self._semantic_plan(item) for item in value]
+        if isinstance(value, dict):
+            return {key: self._semantic_plan(item) for key, item in value.items()}
+        return None
+
+    def _analyze(self, text: str, kind: str) -> str | None:
+        findings = self.engine.analyze(text, self.route) if text.strip() else None
+        self.counts["gate3"] += int(findings is not None)
+        if self.trace and findings is not None:
+            self.trace.hit("gate3", f"outgoing/{kind}", findings)
+        return findings
+
+    def _report_spans(self, text, field, gate, spans):
+        for span in spans:
+            self.trace.hit(gate, field, text[span.start:span.end], span.entity_type, span.restorable,
+                           offset=(span.start, span.end))
+
+    def _detect(self, text, kind, outgoing):
+        field = f"{'outgoing' if outgoing else 'incoming'}/{kind}"
+        options = {"structural": kind == "metadata", "phase": "metadata" if kind == "metadata" else "detect"}
+        if self.trace:
+            options["report"] = lambda gate, spans: self._report_spans(text, field, gate, spans)
+        spans = self.engine.spans(text, self.route, self.counts, **options)
+        if kind != "metadata" and self.tokens:
+            known = self._known_spans(text)
+            if self.trace:
+                self._report_spans(text, field, "known_mapping", known)
+            spans = merge_spans(spans + known, len(text))
+        return spans
+
+    def _structured_values(self, value, plan, *, outgoing: bool):
+        if isinstance(value, str):
+            return self.transform(value, "user", outgoing=outgoing, findings=plan)
+        if isinstance(value, list):
+            plans = plan if plan is not None else [None] * len(value)
+            return [self._structured_values(item, findings, outgoing=outgoing)
+                    for item, findings in zip(value, plans)]
+        if isinstance(value, dict):
+            for key in value:
+                self.transform(key, "tool_arguments", outgoing=outgoing)
+            return {key: self._structured_values(item, plan[key] if plan is not None else None, outgoing=outgoing)
+                    for key, item in value.items()}
+        return value
+
+    def _mask_findings(self, findings: str):
+        for original in sorted(self.tokens, key=len, reverse=True):
+            findings = findings.replace(original, self.tokens[original])
+        spans = self.engine.spans(findings, self.route, Counter(), structural=True, phase="mask_findings")
+        for span in reversed(spans):
+            findings = findings[:span.start] + "[REDACTED]" + findings[span.end:]
+        return findings
+
+    def _known_spans(self, text: str) -> list[Span]:
+        # Earlier messages may have identified a value that a later field repeats without its original context.
+        placeholders = [match.span() for match in TOKEN.finditer(text)]
+        spans = []
+        for original, token in self.tokens.items():
+            for match in re.finditer(re.escape(original), text):
+                start, end = match.span()
+                if not any(start < right and left < end for left, right in placeholders):
+                    spans.append(Span(start, end, token in self.restore_values, self.entity_types.get(token, "pii")))
+        return spans
+
+    def _check_arguments(self, value, *, outgoing: bool):
+        if isinstance(value, str):
+            if self._reject_marker(value, outgoing):
+                raise privacy_error("unsafe_content")
+            known = self._known_spans(value)
+            if self.trace:
+                direction = "outgoing" if outgoing else "incoming"
+                self._report_spans(value, f"{direction}/tool_arguments", "known_mapping", known)
+            if known or self._detect(value, "tool_arguments", outgoing):
+                raise privacy_error("unsafe_content")
+        elif isinstance(value, list):
+            for item in value:
+                self._check_arguments(item, outgoing=outgoing)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                self._check_arguments(key, outgoing=outgoing)
+                self._check_arguments(item, outgoing=outgoing)
+
+    def _reject_marker(self, text, outgoing):
+        marker = None if outgoing else TOKEN.search(text)
+        if marker and self.trace:
+            self.trace.hit("placeholder", "incoming/tool_arguments", marker[0])
+        return marker is not None
+
+    def transform(self, text: str, kind: str, *, outgoing: bool, findings=UNPLANNED) -> str:
+        structure = None
+        if kind == "tool_output":
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, (dict, list)):
+                    structure = parsed
+            except (ValueError, RecursionError):
+                pass
+
+        semantic = outgoing and self.route.gate3_policies and kind in {"user", "tool_output"}
+        plan = self._semantic_plan(structure) if semantic and structure is not None else None
+        if findings is UNPLANNED:
+            findings = self._analyze(text, kind) if semantic and structure is None else None
+
+        if kind == "tool_arguments" and self._reject_marker(text, outgoing):
+            raise privacy_error("unsafe_content")
+        spans = self._detect(text, kind, outgoing)
+        if self.route.on_sensitive == "block" and (spans or findings is not None):
+            raise GatewayError(422, "privacy_blocked", "Sensitive content was blocked by the selected route.")
+        if kind in {"tool_arguments", "metadata"}:
+            if spans:
+                raise privacy_error("unsafe_content")
+            if kind == "tool_arguments" and "\\" in text and text.lstrip().startswith("{"):
+                # Inspect decoded strings when JSON escapes could hide content from the first pass.
+                try:
+                    arguments = json.loads(text)
+                except (ValueError, RecursionError):
+                    return text
+                self._check_arguments(arguments, outgoing=outgoing)
+            return text
+
+        text = self._mask(text, spans, outgoing=outgoing)
+        if structure is not None:
+            try:
+                revised = json.loads(text)
+                if not same_shape(structure, revised):
+                    raise ValueError("Mask changed structure")
+                revised_values = self._structured_values(revised, plan, outgoing=outgoing)
+            except (ValueError, RecursionError):
+                raise privacy_error("unsafe_content") from None
+            return json.dumps(revised_values, ensure_ascii=False)
+
+        if findings is not None:
+            text = self.engine.redact(text, self._mask_findings(findings), self.route,
+                                      diagnostics=self.rewrite_diagnostics)
+        return text
+
+    def restore(self, text: str) -> str:
+        if not self.route.restore_pii:
+            return text
+
+        def replace(match):
+            token = match[0]
+            if self.trace and token in self.restore_values:
+                self.trace.tokens[token] = self.entity_types.get(token, "pii")
+            return self.restore_values.get(token, token)
+
+        return TOKEN.sub(replace, text)
+
+
+def same_shape(before, after) -> bool:
+    if type(before) is not type(after):
+        return False
+    if isinstance(before, dict):
+        return before.keys() == after.keys() and all(same_shape(before[key], after[key]) for key in before)
+    if isinstance(before, list):
+        return len(before) == len(after) and all(same_shape(left, right) for left, right in zip(before, after))
+    return isinstance(before, str) or before == after

@@ -17,12 +17,45 @@ class _ChatClient(Protocol):
 
 
 class AdversarialRedactor:
-    def __init__(self, client: _ChatClient, *, analysis_tokens: int = 512, rewrite_tokens: int = 2048):
+    def __init__(
+        self, client: _ChatClient, *, analysis_tokens: int = 512, rewrite_tokens: int = 2048,
+        rewrite_guidance: str = "", skip_unchanged: bool = False,
+    ):
         if any(type(limit) is not int or limit < 1 for limit in (analysis_tokens, rewrite_tokens)):
             raise ValueError("token limits must be positive integers")
         self._client = client
         self._analysis_tokens = analysis_tokens
         self._rewrite_tokens = rewrite_tokens
+        self._rewrite_system = f"{REWRITE}\n{rewrite_guidance}" if rewrite_guidance else REWRITE
+        self._skip_unchanged = skip_unchanged
+
+    def analyze(self, text: str, policies: Sequence[str], *, iteration: int = 1) -> str:
+        try:
+            return self._client.complete(
+                system=ANALYZE,
+                user=json.dumps({"policies": list(policies), "text": text}, ensure_ascii=False),
+                max_tokens=self._analysis_tokens,
+            )
+        except ChatCompletionError as error:
+            raise RedactionError(f"AR round {iteration} analysis failed: {error}") from None
+
+    def rewrite(self, text: str, findings: str, *, iteration: int = 1) -> str:
+        try:
+            response = self._client.complete(
+                system=self._rewrite_system,
+                user=json.dumps({"inferred_sensitive_information": findings, "text": text}, ensure_ascii=False),
+                max_tokens=self._rewrite_tokens,
+            )
+        except ChatCompletionError as error:
+            raise RedactionError(f"AR round {iteration} rewrite failed: {error}") from None
+
+        try:
+            result = json.loads(response)
+        except (ValueError, RecursionError):
+            raise RedactionError(f"AR round {iteration} rewrite returned invalid JSON") from None
+        if not isinstance(result, dict) or result.keys() != {"text"} or not isinstance(result["text"], str):
+            raise RedactionError(f"AR round {iteration} rewrite must return a single text field")
+        return result["text"]
 
     def redact(self, text: str, policies: str | Sequence[str], *, iterations: int = 1) -> str:
         """Return the final rewrite. Each round analyzes the previous round's text."""
@@ -37,29 +70,8 @@ class AdversarialRedactor:
         for iteration in range(1, iterations + 1):
             if not text.strip():
                 break
-            try:
-                findings = self._client.complete(
-                    system=ANALYZE,
-                    user=json.dumps({"policies": policy_list, "text": text}, ensure_ascii=False),
-                    max_tokens=self._analysis_tokens,
-                )
-            except ChatCompletionError as error:
-                raise RedactionError(f"AR round {iteration} analysis failed: {error}") from None
-
-            try:
-                response = self._client.complete(
-                    system=REWRITE,
-                    user=json.dumps({"inferred_sensitive_information": findings, "text": text}, ensure_ascii=False),
-                    max_tokens=self._rewrite_tokens,
-                )
-            except ChatCompletionError as error:
-                raise RedactionError(f"AR round {iteration} rewrite failed: {error}") from None
-
-            try:
-                result = json.loads(response)
-            except (ValueError, RecursionError):
-                raise RedactionError(f"AR round {iteration} rewrite returned invalid JSON") from None
-            if not isinstance(result, dict) or result.keys() != {"text"} or not isinstance(result["text"], str):
-                raise RedactionError(f"AR round {iteration} rewrite must return a single text field")
-            text = result["text"]
+            findings = self.analyze(text, policy_list, iteration=iteration)
+            if self._skip_unchanged and findings.strip().casefold() == "- none":
+                break
+            text = self.rewrite(text, findings, iteration=iteration)
         return text

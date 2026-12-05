@@ -1,0 +1,301 @@
+from io import BytesIO
+from base64 import b64encode
+import json
+from pathlib import Path
+from struct import pack
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+from zlib import compress, crc32
+
+from fastapi.testclient import TestClient
+import httpx
+
+from gateway.api import create_app
+
+
+class AccountTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.sent = []
+        self.answer = None
+        self.app = create_app(data_dir=self.root, transport=httpx.MockTransport(self.upstream))
+        self.client = self.enterContext(TestClient(self.app))
+
+    def upstream(self, request):
+        body = json.loads(request.content)
+        text = body["messages"][-1]["content"]
+        self.sent.append((request.url.host, request.headers.get("authorization"), body["model"], text))
+        return httpx.Response(200, json={"choices": [{"message": {
+            "role": "assistant", "content": self.answer if self.answer is not None else text,
+        }}]})
+
+    def account(self, name):
+        data = {"username": name, "password": "fixture-password"}
+        response = self.client.post("/auth/register", json=data)
+        self.assertEqual(response.status_code, 201, response.text)
+        result = self.client.post("/auth/login", json=data)
+        self.assertEqual(result.status_code, 200, result.text)
+        return result.json()
+
+    def headers(self, account):
+        return {"Authorization": f"Bearer {account['token']}"}
+
+    def route(self, login, alias="one", **changes):
+        data = {"base_url": f"https://{alias}.example/v1", "model": f"{alias}-model",
+                "api_key": f"fixture-upstream-{alias}", **changes}
+        result = self.client.put(f"/account/routes/{alias}", headers=self.headers(login), json=data)
+        self.assertEqual(result.status_code, 200, result.text)
+        if data["api_key"]:
+            self.assertNotIn(data["api_key"], result.text)
+        return result.json()
+
+    def harness(self, login):
+        result = self.client.post("/account/tokens", headers=self.headers(login), json={"label": "MiniAgent"})
+        self.assertEqual(result.status_code, 201, result.text)
+        return result.json()
+
+    def complete(self, token, text, path="/v1/chat/completions"):
+        return self.client.post(path, headers=self.headers(token), json={
+            "model": "default", "messages": [{"role": "user", "content": text}],
+        })
+
+    def test_registration_model_selection_and_bidirectional_redaction(self):
+        alice = self.account("alice")
+        self.route(alice)
+        self.route(alice, "two")
+        harness = self.harness(alice)
+        self.assertEqual(self.client.get("/v1/models").status_code, 401)
+        self.assertEqual(self.client.get("/v1/models", headers=self.headers(alice)).status_code, 401)
+        self.assertEqual(self.client.get("/account/routes", headers=self.headers(harness)).status_code, 401)
+        self.answer = "reply@example.com"
+        result = self.complete(harness, "request@example.com")
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(self.sent[-1][:3], ("one.example", "Bearer fixture-upstream-one", "one-model"))
+        self.assertNotIn("request@example.com", self.sent[-1][-1])
+        self.assertIn("reply@example.com", result.text)
+        self.assertEqual(result.json()["model"], "default")
+
+        switched = self.client.post("/account/active-route", headers=self.headers(alice), json={"alias": "two"})
+        self.assertEqual(switched.status_code, 200, switched.text)
+        self.assertEqual(self.complete(harness, "hello").status_code, 200)
+        self.assertEqual(self.sent[-1][:3], ("two.example", "Bearer fixture-upstream-two", "two-model"))
+        token_list = self.client.get("/account/tokens", headers=self.headers(alice))
+        self.assertNotIn(harness["token"], token_list.text)
+        self.assertEqual(self.client.delete(f"/account/tokens/{harness['id']}", headers=self.headers(alice)).status_code, 200)
+        self.assertEqual(self.complete(harness, "hello").status_code, 401)
+        self.assertNotIn(b"fixture-password", (self.root / "accounts.sqlite3").read_bytes())
+
+    def test_account_scope_and_endpoint_bound_key(self):
+        alice, bob = self.account("alice"), self.account("bob")
+        self.route(alice)
+        self.route(bob, api_key="fixture-bob-key")
+        harness = self.harness(bob)
+        alice_base = f"/profiles/{alice['profile_id']}/v1"
+        self.assertEqual(self.complete(harness, "hello", f"{alice_base}/chat/completions").status_code, 403)
+        self.assertEqual(self.client.get(f"/admin/profiles/{alice['profile_id']}",
+                                         headers=self.headers(bob)).status_code, 403)
+        self.assertEqual(self.client.patch(f"/admin/profiles/{bob['profile_id']}", headers=self.headers(bob), json={
+            "routes": {},
+        }).status_code, 400)
+        result = self.client.put("/account/routes/one", headers=self.headers(bob), json={
+            "base_url": "https://changed.example/v1",
+        })
+        self.assertEqual(result.status_code, 400)
+        self.assertEqual(self.complete(harness, "hello").status_code, 200)
+        self.assertEqual(self.sent[-1][:2], ("one.example", "Bearer fixture-bob-key"))
+        backup = self.client.get(f"/admin/profiles/{bob['profile_id']}/backup", headers=self.headers(bob))
+        with ZipFile(BytesIO(backup.content)) as archive:
+            for file in archive.namelist():
+                self.assertNotIn(b"fixture-bob-key", archive.read(file))
+
+    def test_block_and_restore_modes(self):
+        alice = self.account("alice")
+        self.route(alice, mode="block")
+        harness = self.harness(alice)
+        response = self.complete(harness, "request@example.com")
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["error"]["code"], "privacy_blocked")
+        self.assertEqual(self.sent, [])
+        self.answer = "reply@example.com"
+        reply = self.complete(harness, "hello")
+        self.assertEqual(reply.status_code, 200)
+        self.assertIn("reply@example.com", reply.text)
+        self.answer = None
+        self.route(alice, mode="redact")
+        response = self.complete(harness, "request@example.com")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn("request@example.com", self.sent[-1][-1])
+        self.assertIn("request@example.com", response.text)
+
+    def test_desktop_preview_uses_local_pipeline_and_is_bound_to_login(self):
+        alice, bob = self.account("alice"), self.account("bob")
+        preview = self.client.post("/account/preview/send", headers=self.headers(alice), json={
+            "model": None, "text": "Email is request@example.com",
+        }).raise_for_status().json()
+        self.assertNotIn("request@example.com", preview["forwarded"])
+        self.assertIn("request@example.com", [item["value"] for item in preview["findings"]])
+        body = {"preview_id": preview["preview_id"], "text": f"{preview['forwarded']} and new@example.com"}
+        receive = "/account/preview/receive"
+        self.assertEqual(self.client.post(receive, headers=self.headers(bob), json=body).status_code, 404)
+        reply = self.client.post(receive, headers=self.headers(alice), json=body).raise_for_status().json()
+        self.assertEqual(reply["returned"], "Email is request@example.com and new@example.com")
+        self.route(alice, mode="block")
+        blocked = self.client.post("/account/preview/send", headers=self.headers(alice), json={
+            "model": "default", "text": "request@example.com",
+        }).raise_for_status().json()
+        self.assertIsNone(blocked["forwarded"])
+        self.assertIsNone(blocked["preview_id"])
+        self.assertEqual(blocked["action"], "privacy_blocked")
+        self.assertEqual(self.client.post(receive, headers=self.headers(alice), json=body).status_code, 404)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.client.get("/admin/audit", headers=self.headers(alice)).json()["events"], [])
+
+    def test_semantic_library_groups_are_live_and_account_scoped(self):
+        alice, bob = self.account("alice"), self.account("bob")
+        owner = self.headers(alice)
+        base = "/account/semantic"
+        library = self.client.post(f"{base}/rules", headers=owner, json={
+            "name": "代号", "text": "隐藏项目代号。",
+        }).raise_for_status().json()
+        codename = next(iter(library["rules"]))
+        library = self.client.post(f"{base}/rules", headers=owner, json={
+            "name": "雇主", "text": "隐藏雇主身份。",
+        }).raise_for_status().json()
+        employer = next(key for key in library["rules"] if key != codename)
+        library = self.client.post(f"{base}/groups", headers=owner, json={
+            "name": "项目保护", "rule_ids": [codename, employer],
+        }).raise_for_status().json()
+        group = next(iter(library["groups"]))
+        route = self.route(alice, level=3, semantic_refs=[employer, group])
+        self.assertEqual(route["policies"], ["隐藏雇主身份。", "隐藏项目代号。"])
+        self.assertEqual(self.client.get(base, headers=self.headers(bob)).json(), {"rules": {}, "groups": {}})
+        self.assertEqual(self.client.delete(f"{base}/rules/{codename}", headers=owner).status_code, 409)
+        self.assertEqual(self.client.delete(f"{base}/groups/{group}", headers=owner).status_code, 409)
+        self.client.put(f"{base}/rules/{codename}", headers=owner, json={
+            "name": "新代号规则", "text": "删除内部代号。",
+        }).raise_for_status()
+        effective = self.client.get("/account/routes", headers=owner).raise_for_status().json()["routes"][0]
+        self.assertEqual(effective["policies"], ["隐藏雇主身份。", "删除内部代号。"])
+        self.assertEqual(effective["semantic_refs"], [employer, group])
+        gateway = self.app.state.gateway
+        policies = []
+        gateway.privacy.ner.detect = lambda _: []
+        gateway.privacy.redactor.analyze = lambda text, selected: policies.append(selected) or "- None"
+        self.complete(self.harness(alice), "fixture").raise_for_status()
+        self.assertEqual(policies[-1][:-1], ("隐藏雇主身份。", "删除内部代号。"))
+        with TestClient(create_app(data_dir=self.root)) as reopened:
+            self.assertEqual(reopened.get(base, headers=owner).json()["groups"][group]["rule_ids"], [codename, employer])
+
+    def test_desktop_preview_can_select_policy_independently_of_active_route(self):
+        alice = self.account("alice")
+        owner = self.headers(alice)
+        self.route(alice, mode="block")
+        path = "/account/preview/send"
+        selection = {"text": "request@example.com", "level": 1, "mode": "redact", "semantic_refs": []}
+        local = self.client.post(path, headers=owner, json=selection).raise_for_status().json()
+        self.assertEqual(local["action"], "completed")
+        self.assertNotIn("request@example.com", local["forwarded"])
+        active = self.complete(self.harness(alice), selection["text"])
+        self.assertEqual(active.status_code, 422)
+        self.assertEqual(self.sent, [])
+        rule = self.client.post("/account/semantic/rules", headers=owner, json={
+            "name": "仅测试", "text": "隐藏测试代号。",
+        }).raise_for_status().json()
+        gateway = self.app.state.gateway
+        policies = []
+        gateway.privacy.ner.detect = lambda _: []
+        gateway.privacy.redactor.analyze = lambda text, selected: policies.append(selected) or "- None"
+        preview = self.client.post(path, headers=owner, json={
+            **selection, "level": 3, "semantic_refs": list(rule["rules"]),
+        }).raise_for_status().json()
+        self.assertEqual(preview["action"], "completed")
+        self.assertEqual(policies[-1][:-1], ("隐藏测试代号。",))
+        self.assertIsNone(preview["rewrite"])
+        gateway.privacy.redactor.analyze = lambda *_: "- 测试代号"
+        for candidate, outcome in (
+            ("", "empty"),
+            ("请隐藏代号。", "unchanged"),
+            ("请检查 [PG_ORCHID]。", "placeholders_changed"),
+            ("请联系 new@example.com。", "sensitive_content"),
+            ("请检查工作安排。", "passed"),
+        ):
+            with self.subTest(outcome=outcome):
+                gateway.privacy.redactor.rewrite = lambda *_: candidate
+                result = self.client.post(path, headers=owner, json={
+                    **selection, "text": "请隐藏代号。", "level": 3, "semantic_refs": list(rule["rules"]),
+                }).raise_for_status().json()
+                self.assertEqual(result["rewrite"]["candidate"], candidate)
+                self.assertEqual(result["rewrite"]["result"], outcome)
+                self.assertEqual(result["forwarded"], candidate if outcome == "passed" else None)
+                self.assertEqual(bool(result["preview_id"]), outcome == "passed")
+                if outcome == "sensitive_content":
+                    self.assertEqual(result["rewrite"]["hits"]["gate1"], 1)
+        self.assertEqual(self.sent, [])
+
+    def test_desktop_debug_keeps_raw_trace_private_and_audit_on_disk(self):
+        alice, bob = self.account("alice"), self.account("bob")
+        self.route(alice)
+        login = self.headers(alice)
+        harness = self.harness(alice)
+        email = "original@example.com"
+        uncaptured = self.complete(harness, email).raise_for_status().headers["x-request-id"]
+        self.assertEqual(self.client.get(f"/account/debug/{uncaptured}", headers=login).status_code, 404)
+        self.client.put("/account/debug", headers=login, json={"enabled": True}).raise_for_status()
+        captured = self.complete(harness, email).raise_for_status().headers["x-request-id"]
+        path = f"/account/debug/{captured}"
+        reply = self.client.get(path, headers=login).raise_for_status()
+        self.assertEqual(reply.headers["cache-control"], "no-store")
+        result = reply.json()
+        self.assertIn(email, result["stages"]["received"])
+        self.assertNotIn(email, result["stages"]["forwarded"])
+        self.assertNotIn(email, result["stages"]["upstream_reply"])
+        self.assertIn(email, result["stages"]["returned"])
+        self.assertEqual(json.loads(result["stages"]["mappings"])[0]["original"], email)
+        self.assertEqual(result["findings"][0]["value"], email)
+        self.assertEqual(self.client.get(path, headers=self.headers(bob)).status_code, 404)
+        self.assertEqual(self.client.get(path, headers=self.headers(harness)).status_code, 401)
+        self.client.put("/account/debug", headers=login, json={"enabled": False}).raise_for_status()
+        self.assertEqual(self.client.get(path, headers=login).status_code, 404)
+        event = self.client.get("/admin/audit", headers=login).raise_for_status().json()["events"][0]
+        self.assertEqual(event["request_id"], captured)
+        database = self.root / "profiles" / alice["profile_id"] / "privacy.sqlite3"
+        self.assertNotIn(email.encode(), database.read_bytes())
+
+    def test_saved_route_key_and_harness_token_survive_restart(self):
+        user = self.account("alice")
+        self.route(user)
+        self.route(user, "two")
+        token = self.harness(user)
+        self.client.post("/account/active-route", headers=self.headers(user),
+                         json={"alias": "two"}).raise_for_status()
+        self.client.post("/auth/logout", headers=self.headers(user)).raise_for_status()
+        self.assertEqual(self.client.get("/account/routes", headers=self.headers(user)).status_code, 401)
+        with TestClient(create_app(data_dir=self.root, transport=httpx.MockTransport(self.upstream))) as reopened:
+            response = reopened.post("/v1/chat/completions", headers=self.headers(token), json={
+                "model": "default", "messages": [{"role": "user", "content": "hello"}],
+            })
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.sent[-1][:3], ("two.example", "Bearer fixture-upstream-two", "two-model"))
+
+    def test_avatar_is_validated_and_stays_in_its_own_account(self):
+        def chunk(kind, data):
+            return pack(">I", len(data)) + kind + data + pack(">I", crc32(kind + data))
+
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+        png += chunk(b"IDAT", compress(b"\x00\xff\x00\x00")) + chunk(b"IEND", b"")
+        avatar = {"image": b64encode(png).decode("ascii")}
+        path = "/account/avatar"
+        alice, bob = self.account("alice"), self.account("bob")
+        owner = self.headers(alice)
+        self.assertIsNone(self.client.get(path, headers=owner).json()["image"])
+        self.assertEqual(self.client.put(path, headers=owner, json={"image": "not a PNG"}).status_code, 400)
+        saved = self.client.put(path, headers=owner, json=avatar).raise_for_status()
+        self.assertEqual(saved.json(), avatar)
+        self.assertEqual(saved.headers["cache-control"], "no-store")
+        self.assertIsNone(self.client.get(path, headers=self.headers(bob)).json()["image"])
+        self.assertEqual(self.client.get(path, headers=self.headers(self.harness(alice))).status_code, 401)
+        with TestClient(create_app(data_dir=self.root)) as reopened:
+            self.assertEqual(reopened.get(path, headers=owner).raise_for_status().json(), avatar)
+        self.client.put(path, headers=owner, json={"image": None}).raise_for_status()
+        self.assertIsNone(self.client.get(path, headers=owner).json()["image"])

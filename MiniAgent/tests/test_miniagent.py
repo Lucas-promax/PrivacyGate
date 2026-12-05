@@ -197,6 +197,16 @@ def test_api_key_uses_settings_only(monkeypatch):
             api_key({"api_key": invalid})
 
 
+def test_loopback_model_can_omit_api_key():
+    def handler(request):
+        assert "authorization" not in request.headers
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "你好"}}]})
+
+    client = ChatClient({"base_url": "http://127.0.0.1:8787/v1", "model": "protected-chat"},
+                        httpx.MockTransport(handler))
+    assert client.complete({"messages": []})["content"] == "你好"
+
+
 @pytest.mark.parametrize("prefix, expected", [
     ("/", ["/model", "/sessions", "/session", "/new", "/pwd", "/help", "/exit", "/quit"]),
     ("/p", ["/pwd"]), ("/s", ["/sessions", "/session"]),

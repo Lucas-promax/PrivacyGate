@@ -1,0 +1,105 @@
+"""Start repository-local UIE and Qwen processes when a route needs them."""
+
+import os
+from pathlib import Path
+import subprocess
+from threading import Lock
+from time import monotonic, sleep
+from urllib.parse import urlsplit
+
+import httpx
+
+from .errors import GatewayError
+
+PROJECT = Path(__file__).resolve().parent.parent
+
+
+class DetectorRuntime:
+    def __init__(self, profiles, client: httpx.Client):
+        self.profiles = profiles
+        self.client = client
+        self.processes = {}
+        self.lock = Lock()
+
+    def ensure(self, route):
+        self.ensure_gate2(route)
+        self.ensure_gate3(route)
+
+    def ensure_gate2(self, route):
+        if route.gate2:
+            url = self.profiles.gate2.url.rstrip("/")
+            port = self._port(url, "")
+            command = [str(PROJECT / "conda_envs/uie/bin/python"), "-B", "-m", "gateway.uie_worker",
+                       "--port", str(port), "--device", os.environ.get("PRIVACYGATE_UIE_DEVICE", "cpu")]
+            self._ensure("gate2", url + "/health", command if port else None)
+
+    def ensure_gate3(self, route):
+        if route.gate3_policies:
+            url = self.profiles.gate3.base_url.rstrip("/")
+            port = self._port(url, "/v1")
+            command = ["bash", str(PROJECT / "models/scripts/qwen3/serve.sh")]
+            env = {**os.environ, "GATE3_PORT": str(port), "GATE3_GPU_LAYERS": os.environ.get("GATE3_GPU_LAYERS", "0")}
+            default_model = self.profiles.gate3.model == "qwen3-4b-instruct-2507"
+            self._ensure("gate3", url.removesuffix("/v1") + "/health", command if port and default_model else None, env)
+
+    @staticmethod
+    def _port(url, path):
+        parts = urlsplit(url)
+        if parts.scheme == "http" and parts.hostname == "127.0.0.1" and parts.path == path:
+            return parts.port or 80
+        return None
+
+    def _probe(self, url):
+        try:
+            status = self.client.get(url, timeout=1).status_code
+        except httpx.HTTPError:
+            return None
+        return status
+
+    def _ensure(self, level, url, command, env=None):
+        with self.lock:
+            state = self._probe(url)
+            if state == 200:
+                return
+            if state is None and command:
+                folder = self.profiles.root / "detectors"
+                folder.mkdir(mode=0o700, exist_ok=True)
+                process = self.processes.get(level)
+                if process is None or process.poll() is not None:
+                    try:
+                        path = folder / f"{level}.log"
+                        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+                        with os.fdopen(fd, "ab") as log:
+                            self.processes[level] = subprocess.Popen(
+                                command, cwd=PROJECT, env=env, stdin=subprocess.DEVNULL,
+                                stdout=log, stderr=subprocess.STDOUT,
+                            )
+                    except OSError:
+                        raise self._unavailable(level) from None
+            elif state != 503:
+                raise self._unavailable(level)
+
+            deadline = monotonic() + 45
+            while monotonic() < deadline:
+                if self._probe(url) == 200:
+                    return
+                process = self.processes.get(level)
+                if process and process.poll() is not None:
+                    break
+                sleep(.25)
+            raise self._unavailable(level)
+
+    @staticmethod
+    def _unavailable(level):
+        return GatewayError(503, "detector_unavailable",
+                            f"{level.upper()} is unavailable. Check its local service or the detector log.")
+
+    def close(self):
+        for process in self.processes.values():
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()

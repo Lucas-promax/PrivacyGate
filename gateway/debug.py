@@ -1,0 +1,93 @@
+"""Short-lived, account-scoped capture for the local desktop debugger."""
+
+from collections import OrderedDict
+from dataclasses import dataclass, field
+import json
+from threading import Lock
+from time import monotonic
+
+from .errors import GatewayError
+
+CAPTURE_SECONDS = 15 * 60
+MAX_TRACES = 32
+MAX_STAGE_CHARS = 24000
+MAX_FINDINGS = 100
+
+
+def excerpt(text, limit):
+    return text if len(text) <= limit else text[:limit] + "\n… [truncated]"
+
+
+@dataclass
+class Trace:
+    stages: dict = field(default_factory=dict)
+    findings: list = field(default_factory=list)
+    tokens: dict = field(default_factory=dict)
+    omitted_findings: int = 0
+
+    def put(self, stage, value):
+        self.stages[stage] = excerpt(json.dumps(value, ensure_ascii=False, indent=2), MAX_STAGE_CHARS)
+
+    def hit(self, gate, kind, value, entity_type=None, restorable=None, offset=None):
+        if len(self.findings) >= MAX_FINDINGS:
+            self.omitted_findings += 1
+            return
+        self.findings.append({"gate": gate, "field": kind, "value": excerpt(value, 300),
+                              "entity_type": entity_type, "restorable": restorable, "offset": offset})
+
+
+class DebugTraces:
+    def __init__(self):
+        self._enabled = {}
+        self._records = OrderedDict()
+        self._lock = Lock()
+
+    def _prune(self, now):
+        self._enabled = {profile: until for profile, until in self._enabled.items() if until > now}
+        expired = [key for key in self._records if key[0] not in self._enabled]
+        for key in expired:
+            del self._records[key]
+
+    def prune(self):
+        with self._lock:
+            self._prune(monotonic())
+
+    def settings(self, profile, enabled=None):
+        now = monotonic()
+        with self._lock:
+            self._prune(now)
+            if enabled is True:
+                # Renewing starts a fresh capture. In-flight work from the old capture is discarded.
+                self._enabled.pop(profile, None)
+                self._prune(now)
+                self._enabled[profile] = now + CAPTURE_SECONDS
+            elif enabled is False:
+                self._enabled.pop(profile, None)
+                self._prune(now)
+            return {"enabled": profile in self._enabled,
+                    "remaining_seconds": round(max(0, self._enabled.get(profile, now) - now))}
+
+    def begin(self, profile):
+        with self._lock:
+            self._prune(monotonic())
+            return self._enabled.get(profile)
+
+    def save(self, profile, request, generation, trace, *, action, hits, mapping_mode, session_id):
+        with self._lock:
+            self._prune(monotonic())
+            if self._enabled.get(profile) != generation:
+                return
+            self._records[profile, request] = {"stages": trace.stages, "findings": trace.findings,
+                                               "omitted_findings": trace.omitted_findings,
+                                               "action": action, "hits": hits, "mapping_mode": mapping_mode,
+                                               "session_id": session_id}
+            while len(self._records) > MAX_TRACES:
+                self._records.popitem(last=False)
+
+    def get(self, profile, request):
+        with self._lock:
+            self._prune(monotonic())
+            record = self._records.get((profile, request))
+            if record is None:
+                raise GatewayError(404, "debug_trace_not_found", "No capture for this request.")
+            return record

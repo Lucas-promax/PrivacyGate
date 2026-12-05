@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # 配置跟随安装位置，启动目录只用于确定工作区。
 INSTALL_ROOT = Path(__file__).resolve().parent.parent
@@ -22,9 +23,15 @@ def load_settings():
     return data
 
 
+def is_loopback(config):
+    return urlsplit(config.get("base_url", "")).hostname in {"127.0.0.1", "::1", "localhost"}
+
+
 def api_key(config):
-    """接收单个模型配置，从 api_key 配置字段返回 API Key。"""
+    """读取配置中的 API Key，回环地址可以省略该字段。"""
     key = config.get("api_key", "")
+    if "api_key" not in config and is_loopback(config):
+        return None
     if not isinstance(key, str) or not key.strip():
-        raise ValueError("模型 API Key 未配置（本地服务无鉴权时可填 EMPTY）")
+        raise ValueError("模型 API Key 未配置")
     return key

@@ -1,11 +1,12 @@
 """Apply one or more complete rounds of RedacBench Adversarial Redaction."""
 
 import json
+import re
 from collections.abc import Sequence
 from typing import Protocol
 
 from ..openai_compat import ChatCompletionError
-from .prompts import ANALYZE, REWRITE
+from .prompts import ANALYZE, REWRITE, REWRITE_PARTS
 
 
 class RedactionError(RuntimeError):
@@ -20,13 +21,17 @@ class AdversarialRedactor:
     def __init__(
         self, client: _ChatClient, *, analysis_tokens: int = 512, rewrite_tokens: int = 2048,
         rewrite_guidance: str = "", skip_unchanged: bool = False,
+        placeholder_pattern: re.Pattern[str] | None = None,
     ):
         if any(type(limit) is not int or limit < 1 for limit in (analysis_tokens, rewrite_tokens)):
             raise ValueError("token limits must be positive integers")
+        if placeholder_pattern and placeholder_pattern.groups:
+            raise ValueError("placeholder pattern must not contain capturing groups")
         self._client = client
         self._analysis_tokens = analysis_tokens
         self._rewrite_tokens = rewrite_tokens
         self._rewrite_system = f"{REWRITE}\n{rewrite_guidance}" if rewrite_guidance else REWRITE
+        self._placeholder_pattern = placeholder_pattern
         self._skip_unchanged = skip_unchanged
 
     def analyze(self, text: str, policies: Sequence[str], *, iteration: int = 1) -> str:
@@ -40,10 +45,18 @@ class AdversarialRedactor:
             raise RedactionError(f"AR round {iteration} analysis failed: {error}") from None
 
     def rewrite(self, text: str, findings: str, *, iteration: int = 1) -> str:
+        pattern = self._placeholder_pattern
+        tokens = pattern.findall(text) if pattern else []
+        # Keep opaque identifiers out of generation. Only the application can reinsert them.
+        if pattern and tokens:
+            parts = {f"p{i}": part for i, part in enumerate(pattern.split(text))}
+            fields = {"inferred_sensitive_information": pattern.sub("[REDACTED]", findings), "parts": parts}
+        else:
+            fields = {"inferred_sensitive_information": findings, "text": text}
         try:
             response = self._client.complete(
-                system=self._rewrite_system,
-                user=json.dumps({"inferred_sensitive_information": findings, "text": text}, ensure_ascii=False),
+                system=REWRITE_PARTS if tokens else self._rewrite_system,
+                user=json.dumps(fields, ensure_ascii=False),
                 max_tokens=self._rewrite_tokens,
             )
         except ChatCompletionError as error:
@@ -53,6 +66,22 @@ class AdversarialRedactor:
             result = json.loads(response)
         except (ValueError, RecursionError):
             raise RedactionError(f"AR round {iteration} rewrite returned invalid JSON") from None
+        if tokens:
+            keep = result.get("keep") if isinstance(result, dict) else None
+            if (not isinstance(keep, list) or result.keys() != {"keep"}
+                    or not all(isinstance(key, str) and key in parts for key in keep)):
+                raise RedactionError(f"AR round {iteration} rewrite returned invalid parts")
+            retained = set(keep)
+            output = []
+            for i, (key, part) in enumerate(parts.items()):
+                if i:
+                    output.append(tokens[i - 1])
+                if key in retained:
+                    output.append(part)
+                elif part and 0 < i < len(tokens):
+                    # Separate restored values when their connecting text was removed.
+                    output.append(" ")
+            return "".join(output)
         if not isinstance(result, dict) or result.keys() != {"text"} or not isinstance(result["text"], str):
             raise RedactionError(f"AR round {iteration} rewrite must return a single text field")
         return result["text"]

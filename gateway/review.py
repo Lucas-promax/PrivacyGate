@@ -1,5 +1,6 @@
 """Short-lived decisions for model requests waiting on their account owner."""
 
+from math import ceil
 from threading import Event, Lock
 from time import monotonic
 
@@ -33,7 +34,8 @@ class RequestReviews:
 
     def pending(self, profile):
         with self._lock:
-            return [item["details"] for (owner, _), item in self._pending.items()
+            return [dict(item["details"], remaining_seconds=ceil(item["deadline"] - monotonic()))
+                    for (owner, _), item in self._pending.items()
                     if owner == profile and item["decision"] is None and not self._expired(item)]
 
     @staticmethod

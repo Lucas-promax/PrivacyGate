@@ -63,7 +63,7 @@ class Profile:
     mapping_key_env: str | None = None
     active_route: str | None = None
     semantic_library: SemanticLibrary = field(default_factory=SemanticLibrary)
-    gate3_failure: str = "ignore"
+    gate3_failure: str = "manual"
 
     @classmethod
     def parse(cls, key: str, version: int, data: dict):
@@ -76,9 +76,9 @@ class Profile:
         ttl = data.get("mapping_ttl_seconds", 86400)
         mode = data.get("mapping_mode", "request")
         key_env = string(data.get("mapping_key_env"), "mapping_key_env", optional=True)
-        gate3_failure = data.get("gate3_failure", "ignore")
-        if gate3_failure not in ("ignore", "manual"):
-            raise invalid("Gate 3 failure handling must be ignore or manual.")
+        gate3_failure = data.get("gate3_failure", "manual")
+        if gate3_failure not in ("ignore", "manual", "continue"):
+            raise invalid("Invalid privacy failure handling mode.")
         if type(enabled) is not bool:
             raise invalid("enabled must be true or false.")
         if retention is not None and (type(retention) is not int or not 1 <= retention <= 36500):
@@ -97,8 +97,6 @@ class Profile:
                 raise invalid("Invalid model route.")
             if "api_key_env" in config:
                 string(config["api_key_env"], "api_key_env", optional=True)
-            if "gate3_failure" not in data and config.get("gate3_review") is True:
-                gate3_failure = "manual"
             try:
                 raw = Route(**{name: value for name, value in config.items() if name != "gate3_review"})
             except (ValueError, TypeError, AttributeError, OverflowError):

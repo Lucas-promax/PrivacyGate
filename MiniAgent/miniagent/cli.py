@@ -44,6 +44,24 @@ def show_sessions(store):
         print(f"{session['id']}  {session['model']}  {session['title']}  {session['workspace']}")
 
 
+def request_error(response):
+    """Only display known gateway codes, never an arbitrary upstream response body."""
+    try:
+        code = response.json()["error"]["code"]
+    except (ValueError, TypeError, KeyError, RecursionError):
+        code = None
+    messages = {
+        "review_edit_requested": "已停止本次请求。请修改输入或相关文件后重发，已执行的工具操作不会撤销。",
+        "review_expired": "人工确认已超时或断开，当前请求未发送。请检查网关登录状态。",
+        "privacy_blocked": "隐私策略已阻断请求，请修改敏感内容后重发。",
+        "unsafe_content": "工具参数或结构化字段含敏感内容或占位符，已阻断。请使用安全参数。",
+        "invalid_api_key": "接入令牌无效，请检查账号状态和 MiniAgent 的接入令牌。",
+    }
+    if isinstance(code, str) and code in messages:
+        return messages[code]
+    return f"模型请求失败：HTTP {response.status_code}，请检查配置和服务端。"
+
+
 def run():
     """解析启动参数并运行对话循环，处理模型和会话命令。"""
     parser = argparse.ArgumentParser(description="MiniAgent：在当前目录打开 coding agent")
@@ -125,7 +143,7 @@ def run():
         except EOFError:
             return
         except httpx.HTTPStatusError as exc:
-            print(f"模型请求失败：HTTP {exc.response.status_code}，请检查配置和服务端。")
+            print(request_error(exc.response))
         except httpx.HTTPError:
             print("模型连接失败或超时，请检查 base_url 和服务状态。")
         except (ValueError, OSError, KeyError, TypeError) as exc:

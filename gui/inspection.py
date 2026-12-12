@@ -288,6 +288,18 @@ class ReviewDialog(QDialog):
         issue = review["issue"]
         status = ACTIONS.get(issue, issue)
         layout.addWidget(label(f"请求已暂停 · {review['route']} · {status}", "sectionTitle", wrap=True))
+        reasons = {"empty": "改写为空", "unchanged": "改写未发生变化", "placeholders_changed": "占位符发生变化",
+                   "sensitive_content": "复查仍命中敏感内容"}
+        reason = reasons.get(review.get("reason"))
+        if reason:
+            layout.addWidget(label(reason, "error"))
+        self.remaining = review.get("remaining_seconds", 60)
+        self.countdown = label("", "muted")
+        layout.addWidget(self.countdown)
+        self.timer = QTimer(self, interval=1000)
+        self.timer.timeout.connect(self.tick)
+        self.tick()
+        self.timer.start()
         tabs = QTabWidget()
         for title, value in (
             ("原始请求", review["source"]),
@@ -297,15 +309,19 @@ class ReviewDialog(QDialog):
             field.setPlainText(value)
             tabs.addTab(field, title)
         layout.addWidget(tabs, 1)
-        layout.addWidget(label("忽视并发送仅跳过 Gate 3，仍执行 L1/L2。人工修改会拦下本次请求，请回到 Harness 编辑后重发。", "muted", wrap=True))
+        layout.addWidget(label("仅本次跳过 L3 会重新执行 L1/L2，语义信息可能外发。关闭窗口或停止请求后，请回客户端修改并重发。", "muted", wrap=True))
         actions = QHBoxLayout()
         layout.addLayout(actions)
-        ignore = button("忽视并发送", lambda: self.decide("ignore_gate3"))
+        ignore = button("仅本次跳过 L3 并发送", lambda: self.decide("ignore_gate3"))
         ignore.setAutoDefault(False)
         actions.addWidget(ignore)
-        edit = button("人工修改", self.reject, "primary")
+        edit = button("停止请求，返回修改", self.reject, "primary")
         edit.setDefault(True)
         actions.addWidget(edit)
+
+    def tick(self):
+        self.countdown.setText(f"剩余 {self.remaining} 秒 · 超时自动阻断")
+        self.remaining = max(0, self.remaining - 1)
 
     def reject(self):
         self.decide("edit")
@@ -314,7 +330,8 @@ class ReviewDialog(QDialog):
         if not self.isEnabled():
             return
         if decision == "ignore_gate3" and QMessageBox.question(
-            self, "确认忽视 Gate 3", "语义隐私线索可能会发给外部模型。继续发送？"
+            self, "确认跳过 L3", "语义隐私线索可能会发给外部模型。继续发送？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         ) != QMessageBox.StandardButton.Yes:
             return
         self.setEnabled(False)
@@ -324,7 +341,8 @@ class ReviewDialog(QDialog):
 
 class DebugPage:
     STAGES = {"received": "Harness 原始输入", "forwarded": "脱敏后请求", "upstream_reply": "上游原始响应",
-              "returned": "返回 Harness", "mappings": "占位符映射"}
+              "returned": "返回 Harness", "mappings": "占位符映射",
+              "fallback": "出站降级", "response_fallback": "回复降级"}
 
     def __init__(self, app):
         self.app = app

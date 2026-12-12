@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -39,6 +40,15 @@ class TestAdversarialRedaction(unittest.TestCase):
             {"text": "员工在上海提交周报。", "policies": ["Protect names", "Protect cities"]},
             {"text": "员工在上海提交周报。", "inferred_sensitive_information": "- 上海 discloses the location"},
         ])
+
+    def test_rewrite_keeps_repeated_adjacent_tokens_and_rejects_invalid_parts(self):
+        redactor = AdversarialRedactor(self.client, placeholder_pattern=re.compile(r"\[ID\]"))
+        with patch.object(self.client, "complete", return_value='{"keep":["p0"]}'):
+            self.assertEqual(redactor.rewrite("请联系[ID][ID]计划", "- 计划"), "请联系[ID][ID]")
+        for response in ('{"keep":["p3"]}', '{"keep":[null]}', '{"text":"edited"}'):
+            with self.subTest(response=response), patch.object(self.client, "complete", return_value=response):
+                with self.assertRaisesRegex(RedactionError, "invalid parts"):
+                    redactor.rewrite("[ID]计划", "- 计划")
 
     def test_empty_rewrite_stops_iterations(self):
         with patch.object(self.client._opener, "open", side_effect=[

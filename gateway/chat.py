@@ -171,6 +171,9 @@ class ChatCompletions:
         return body
 
     def response(self, payload: dict, alias: str, context: PrivacyContext):
+        # llama.cpp adds performance telemetry outside the Chat Completions schema.
+        if isinstance(payload, dict):
+            payload.pop("timings", None)
         fields = []
         structural = []
         try:

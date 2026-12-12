@@ -61,6 +61,17 @@ class Accounts:
         os.close(fd)
         with self.connect() as db:
             db.executescript(ACCOUNT_SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(accounts)")}
+            for column in ("is_admin", "disabled", "initial_password"):
+                if column not in columns:
+                    db.execute(f"ALTER TABLE accounts ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+            if not db.execute("SELECT 1 FROM accounts WHERE username='admin'").fetchone():
+                profile = profiles.create({"name": "admin"})
+                salt = secrets.token_bytes(16)
+                db.execute("""INSERT INTO accounts
+                              (username, profile_id, salt, password_hash, is_admin, initial_password)
+                              VALUES ('admin', ?, ?, ?, 1, 1)""", (profile.id, salt, password_hash("admin", salt)))
         self.vault = AESGCM(self._vault_key(profiles.root / "upstream-vault.key"))
 
     @staticmethod
@@ -94,18 +105,37 @@ class Accounts:
             if db.execute("SELECT 1 FROM accounts WHERE username = ?", (username,)).fetchone():
                 raise GatewayError(409, "username_taken", "That username is already registered.")
             profile = self.profiles.create({"name": body["username"]})
-            db.execute("INSERT INTO accounts VALUES (?, ?, ?, ?)", (username, profile.id, salt, digest))
+            db.execute("INSERT INTO accounts (username, profile_id, salt, password_hash) VALUES (?, ?, ?, ?)",
+                       (username, profile.id, salt, digest))
         return {"username": username, "profile_id": profile.id}
 
     def login(self, body):
+        new_password = None
+        if isinstance(body, dict) and "new_password" in body:
+            body = body.copy()
+            new_password = body.pop("new_password")
         username, password = credentials(body)
         with self.connect() as db:
             row = db.execute("SELECT * FROM accounts WHERE username = ?", (username,)).fetchone()
         expected = row["password_hash"] if row else bytes(32)
         actual = password_hash(password, row["salt"] if row else bytes(16))
-        if not hmac.compare_digest(expected, actual) or row is None:
+        if not hmac.compare_digest(expected, actual) or row is None or row["disabled"]:
             raise GatewayError(401, "invalid_login", "Incorrect username or password.")
-        return {**self.issue(username, "management", "CLI login"), "profile_id": row["profile_id"], "username": username}
+        if row["initial_password"]:
+            if new_password is None:
+                raise GatewayError(403, "initial_password", "Set a new password before signing in.")
+            credentials({"username": username, "password": new_password}, registering=True)
+            salt = secrets.token_bytes(16)
+            with self.connect() as db:
+                changed = db.execute("""UPDATE accounts SET salt=?, password_hash=?, initial_password=0
+                                        WHERE username=? AND initial_password=1 AND password_hash=?""",
+                                     (salt, password_hash(new_password, salt), username, expected))
+                if not changed.rowcount:
+                    raise unauthorized()
+        elif new_password is not None:
+            raise invalid("Initial password already changed.")
+        return {**self.issue(username, "management", "CLI login"), "profile_id": row["profile_id"],
+                "username": username, "is_admin": bool(row["is_admin"])}
 
     def issue(self, username, scope, label):
         prefix = "pgm" if scope == "management" else "pgh"
@@ -113,6 +143,11 @@ class Accounts:
         key, now = uuid4().hex, int(time())
         expiry = now + 12 * 3600 if scope == "management" else None
         with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            active = db.execute("SELECT 1 FROM accounts WHERE username=? AND disabled=0 AND initial_password=0",
+                                (username,)).fetchone()
+            if not active:
+                raise unauthorized()
             if expiry is not None:
                 db.execute("DELETE FROM tokens WHERE expires_at <= ?", (now,))
             db.execute("INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -129,13 +164,54 @@ class Accounts:
             raise unauthorized()
         with self.connect() as db:
             row = db.execute("""
-                SELECT tokens.id, tokens.scope, tokens.username, accounts.profile_id
+                SELECT tokens.id, tokens.scope, tokens.username, accounts.profile_id, accounts.is_admin
                 FROM tokens JOIN accounts USING (username)
-                WHERE digest = ? AND (expires_at IS NULL OR expires_at > ?)
+                WHERE accounts.disabled=0 AND digest = ? AND (expires_at IS NULL OR expires_at > ?)
             """, (self.digest(token), int(time()))).fetchone()
         if row is None or row["scope"] != scope:
             raise unauthorized()
         return dict(row)
+
+    def grant_admin(self, username):
+        # Local maintenance command only. No HTTP role assignment.
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            key = username.casefold()
+            changed = db.execute("UPDATE accounts SET is_admin=1 WHERE username=? AND disabled=0", (key,))
+            if not changed.rowcount:
+                raise invalid("No active account with that username.")
+            db.execute("DELETE FROM tokens WHERE username=? AND scope='management'", (key,))
+
+    def members(self, identity):
+        if not identity["is_admin"]:
+            raise forbidden()
+        with self.connect() as db:
+            rows = db.execute("""
+                SELECT username, is_admin, disabled, count(tokens.id) AS harness_tokens
+                FROM accounts LEFT JOIN (SELECT id, username FROM tokens WHERE scope='harness') AS tokens USING (username)
+                GROUP BY username ORDER BY is_admin DESC, username
+            """)
+            return [dict(row) for row in rows]
+
+    def manage(self, identity, body):
+        if not identity["is_admin"]:
+            raise forbidden()
+        if (not isinstance(body, dict) or body.keys() != {"username", "action"}
+                or not isinstance(body["username"], str) or body["action"] not in ("disable", "enable", "revoke")):
+            raise invalid("Select an account and a supported action.")
+        name, action = body["username"], body["action"]
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            member = db.execute("SELECT is_admin FROM accounts WHERE username=?", (name,)).fetchone()
+            if not member or member["is_admin"]:
+                raise forbidden()
+            if action == "revoke":
+                db.execute("DELETE FROM tokens WHERE username=? AND scope='harness'", (name,))
+            else:
+                db.execute("UPDATE accounts SET disabled=? WHERE username=?", (action == "disable", name))
+                if action == "disable":
+                    db.execute("DELETE FROM tokens WHERE username=?", (name,))
+        return {"ok": True}
 
     def list_tokens(self, username):
         with self.connect() as db:

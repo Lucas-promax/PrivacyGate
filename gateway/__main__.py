@@ -7,6 +7,8 @@ import sys
 import uvicorn
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .accounts import Accounts
+from .profiles import ProfileStore
 from .api import create_app
 from .config import load_settings
 from .errors import GatewayError
@@ -20,11 +22,18 @@ def main():
                         help="Directory for persistent profiles and detector configuration")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--manual-detectors", action="store_true", help="Use externally started local detectors")
+    parser.add_argument("--grant-admin", metavar="USERNAME", help="Grant an existing local account admin rights and exit")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Port must be between 1 and 65535.")
     try:
         initialized = (args.data_dir / "service.json").is_file()
+        if args.grant_admin is not None:
+            if not initialized or not (args.data_dir / "accounts.sqlite3").is_file():
+                parser.error("This data directory has no accounts.")
+            Accounts(ProfileStore(args.data_dir, None)).grant_admin(args.grant_admin)
+            print("Administrator enabled. Sign in again to access account management.")
+            return
         settings = load_settings(args.config) if args.config and not initialized else None
         app = create_app(settings, data_dir=args.data_dir, auto_detectors=not args.manual_detectors)
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])

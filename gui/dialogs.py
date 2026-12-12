@@ -31,6 +31,7 @@ class AuthDialog(QDialog):
         layout.setSpacing(15)
         self.heading = label("登录 PrivacyGate", "dialogTitle")
         layout.addWidget(self.heading)
+        self.initial = None
         self.mode = SelectBox()
         self.mode.addItems(["登录已有账号", "注册新账号"])
         self.username = edit("用户名")
@@ -86,12 +87,15 @@ class AuthDialog(QDialog):
         if not username or not password:
             self.error.setText("请输入用户名和密码。")
             return
-        if registering and (len(password) < 8 or password != self.confirm.text()):
+        if (registering or self.initial is not None) and (len(password) < 8 or password != self.confirm.text()):
             self.error.setText("密码至少 8 个字符，两次输入须一致。")
             return
         self.error.clear()
         self.controls.setEnabled(False)
-        self.app.authenticate(username, password, registering, self.finished_auth)
+        if self.initial is None:
+            self.app.authenticate(username, password, registering, self.finished_auth)
+        else:
+            self.app.authenticate(username, self.initial, False, self.finished_auth, new_password=password)
 
     def reject(self):
         if self.controls.isEnabled():
@@ -99,7 +103,22 @@ class AuthDialog(QDialog):
 
     def finished_auth(self, error):
         self.controls.setEnabled(True)
-        if error:
+        if error == "initial_password":
+            self.initial = self.password.text()
+            self.heading.setText("首次登录 · 设置新的管理员密码")
+            self.mode.setEnabled(False)
+            self.username.setEnabled(False)
+            self.password.clear()
+            self.password.setPlaceholderText("新密码，至少 8 个字符")
+            self.password.setEchoMode(QLineEdit.EchoMode.Password)
+            self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
+            self.visibility.setText("显示密码")
+            self.confirm.clear()
+            self.confirm.show()
+            self.confirm_label.show()
+            self.submit.setText("保存并登录")
+            self.password.setFocus()
+        elif error:
             self.error.setText(error)
         else:
             self.password.clear()

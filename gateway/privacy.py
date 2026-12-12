@@ -17,15 +17,12 @@ from .config import Gate2Settings, Gate3Settings, Route
 from .errors import GatewayError
 
 TOKEN = re.compile(r"\[PG_[0-9a-f]{12}_[0-9]+\]")
+# Some models strip brackets from placeholders. Never pass these IDs to a tool.
+TOOL_MARKER = re.compile(r"PG_[0-9a-f]{12}_[0-9]+", re.IGNORECASE | re.ASCII)
 PLACEHOLDER_MARKER = re.compile(r"\[PG_[^\]\r\n]*\]", re.IGNORECASE | re.ASCII)
 IGNORE_TOKENS = "Existing [PG_...] placeholders are already redacted. Exclude them from findings."
 UNPLANNED = object()
 detector_steps = ContextVar("preview_detector_steps", default=None)
-PRESERVE_TOKENS = (
-    "Preserve every existing [PG_...] placeholder exactly and do not add placeholders. "
-    "These placeholders are already redacted. Copy each placeholder verbatim, including "
-    "its brackets and identifier, as many times as it appears in the source text."
-)
 
 
 @dataclass(frozen=True)
@@ -85,7 +82,7 @@ class PrivacyEngine:
             OpenAIChatClient(
                 base_url=gate3.base_url, model=gate3.model, timeout=gate3.timeout,
             ),
-            rewrite_guidance=PRESERVE_TOKENS,
+            placeholder_pattern=TOKEN,
             skip_unchanged=True,
         )
         return cls(RuleDetector(), RemoteNER(client, gate2), redactor)
@@ -303,7 +300,7 @@ class PrivacyContext:
                 self._check_arguments(item, outgoing=outgoing)
 
     def _reject_marker(self, text, outgoing):
-        marker = None if outgoing else TOKEN.search(text)
+        marker = None if outgoing else (PLACEHOLDER_MARKER.search(text) or TOOL_MARKER.search(text))
         if marker and self.trace:
             self.trace.hit("placeholder", "incoming/tool_arguments", marker[0])
         return marker is not None

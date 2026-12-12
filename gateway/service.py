@@ -9,6 +9,7 @@ from time import monotonic, time
 from uuid import uuid4
 
 from .chat import ChatCompletions
+from .continuity import Continuity
 from .debug import DebugTraces, Trace
 from .errors import GatewayError, invalid
 from .privacy import PrivacyContext, PrivacyEngine
@@ -27,6 +28,7 @@ class GatewayService:
         self.accounts = accounts
         self.detectors = detectors
         self.chat = ChatCompletions()
+        self.continuity = Continuity()
         self.mappings = SessionMappings()
         self.debug = DebugTraces()
         self.reviews = RequestReviews()
@@ -47,7 +49,7 @@ class GatewayService:
         return self.mappings.summaries(profile, db, session_id, limit, offset)
 
     def complete(self, body: dict, request_id: str | None = None, *,
-                 profile_id: str | None = None, session_id: str | None = None, disconnected=None):
+                 profile_id: str | None = None, session_id: str | None = None, disconnected=None, notices=None):
         request_id = request_id or uuid4().hex
         profile = self.profiles.get(profile_id, active=True)
         if session_id is not None and not SESSION_ID.fullmatch(session_id):
@@ -55,9 +57,9 @@ class GatewayService:
         lock = (self._session_locks[hash((profile.id, session_id)) % len(self._session_locks)]
                 if session_id else nullcontext())
         with lock:
-            return self._complete(profile, body, request_id, session_id, disconnected)
+            return self._complete(profile, body, request_id, session_id, disconnected, notices)
 
-    def _complete(self, profile: Profile, body, request_id, session_id, disconnected=None):
+    def _complete(self, profile: Profile, body, request_id, session_id, disconnected=None, notices=None):
         started = monotonic()
         db = self.profiles.db(profile.id)
         alias = None
@@ -73,24 +75,33 @@ class GatewayService:
             requested_alias = body["model"]
             alias = profile.resolve_alias(requested_alias)
             route = profile.route(alias)
+            continuous = profile.gate3_failure == "continue" and route.on_sensitive == "redact"
+            fallback = None
             semantic = bool(route.gate3_policies)
             manual = semantic and profile.gate3_failure == "manual"
             review_trace = (trace or Trace()) if manual else trace
             if self.accounts is not None and route.api_key_env is not None:
                 raise GatewayError(503, "upstream_key_unavailable", "Set this route's key in the account manager.")
             key = self.accounts.upstream_key(profile.id, route) if self.accounts is not None else None
-            if self.detectors is not None:
+            if not continuous and self.detectors is not None:
                 self.detectors.ensure_gate2(route)
             if session_id is not None:
                 db.use_session(session_id, alias, profile.route_version(alias))
             mode, mapping = self.mappings.open(profile, db, session_id if route.restore_pii else None)
+            diagnostics = {} if manual else None
+
             def prepare(selected):
                 return PrivacyContext(self.privacy, selected, mapping.values() if mapping else None,
-                                      mapping.types() if mapping else None, trace=review_trace)
+                                      mapping.types() if mapping else None, trace=review_trace,
+                                      rewrite_diagnostics=diagnostics)
 
-            context = prepare(route)
             ignored_gate3 = False
-            if semantic:
+            if continuous:
+                forwarded, context, fallback = self.continuity.request(self, body, route, mapping, trace, disconnected)
+                trace = context.trace
+            else:
+                context = prepare(route)
+            if semantic and not continuous:
                 try:
                     if self.detectors is not None:
                         try:
@@ -110,6 +121,7 @@ class GatewayService:
                         decision = self.reviews.wait(profile.id, request_id, {
                             "route": alias, "issue": error.code,
                             "source": review_trace.stages.pop("review_source"),
+                            "reason": diagnostics.get("result") if error.code == "invalid_rewrite" else None,
                             "findings": [hit for hit in review_trace.findings if hit["gate"] == "gate3"],
                         }, disconnected)
                         if decision == "edit":
@@ -122,22 +134,33 @@ class GatewayService:
                     context = prepare(replace(route, gate3_policies=(), semantic_refs=()))
                     context.counts["gate3"] = gate3_hits
                     forwarded = self.chat.request(body, context)
-            else:
+            elif not continuous:
                 forwarded = self.chat.request(body, context)
             if mapping is not None:
                 mapping.save(context.restore_values, context.entity_types)
             if trace:
                 trace.put("forwarded", forwarded)
-            if manual and ignored_gate3 and disconnected is not None and disconnected.is_set():
+            if disconnected is not None and disconnected.is_set():
                 raise GatewayError(408, "review_expired", "The harness disconnected before forwarding.")
             upstream_options = {"managed_key": key}
             if trace:
                 upstream_options["observe"] = lambda response: trace.put("upstream_reply", response)
             response = self.upstream.complete(route, forwarded, **upstream_options)
-            result = self.chat.response(response, requested_alias, context)
+            if continuous:
+                result, context, inbound = self.continuity.response(self.chat, response, requested_alias, context)
+                trace = context.trace
+                if trace and inbound:
+                    trace.put("response_fallback", inbound)
+                if notices is not None:
+                    notices.extend(item for item in (fallback, inbound) if item)
+                fallback = fallback or inbound
+            else:
+                result = self.chat.response(response, requested_alias, context)
             if trace:
                 trace.put("returned", result)
             action = "completed_gate3_ignored" if ignored_gate3 else "completed"
+            if fallback:
+                action = f"completed_fallback_{fallback}"
             return result, mode
         except GatewayError as error:
             action = error.code

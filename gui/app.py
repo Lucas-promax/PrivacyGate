@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QHBoxLayout, QMainWindow, QVBoxLayout, QWidget,
 )
 
+from .admin import AdminPage
+from .scanner import Scanner
 from .client import DesktopGateway, READY
 from .dialogs import AuthDialog
 from .inspection import DebugPage, Preview, ReviewDialog
@@ -144,6 +146,8 @@ class MainWindow(QMainWindow):
         self.overview = Overview(self)
         self.route_page = Routes(self)
         self.semantic_page = SemanticPage(self)
+        self.admin = AdminPage(self)
+        self.scanner = Scanner(self)
         self.preview = Preview(self)
         self.debug_page = DebugPage(self)
         self.review_dialog = None
@@ -160,6 +164,8 @@ class MainWindow(QMainWindow):
             ("routes", "上游路由", self.route_page.view),
             ("semantic", "语义规则", self.semantic_page.view),
             ("preview", "双向测试台", self.preview.view),
+            ("scan", "仓库静态扫描", self.scanner.view),
+            ("admin", "账号管理", self.admin.view),
             ("debug", "Debug 调试台", self.debug_page.view),
             ("account", "我的账号", self.account.view),
         ):
@@ -313,6 +319,7 @@ class MainWindow(QMainWindow):
         ready = self.gateway.state in READY and not self.signing_out
         for key, item in self.nav.items():
             item.setEnabled(key == "overview" or self.can_manage or (key == "account" and ready))
+        self.nav["admin"].setVisible(bool(self.identity and self.identity.get("is_admin")))
         self.login_label.setVisible(self.identity is None)
         self.login_label.setEnabled(ready)
         username = self.identity["username"] if self.identity else ""
@@ -320,6 +327,8 @@ class MainWindow(QMainWindow):
         self.auth.set_avatar(username, self.avatar)
 
     def navigate(self, key):
+        if key == "admin" and not (self.identity and self.identity.get("is_admin")):
+            return
         if key != "overview" and not self.can_manage:
             self.nav[self.current_page].setChecked(True)
             if key == "account" and self.identity is None:
@@ -330,7 +339,9 @@ class MainWindow(QMainWindow):
         self.current_page = key
         self.nav[key].setChecked(True)
         self.stack.show_page(self.pages[key])
-        if key == "debug":
+        if key == "admin":
+            self.admin.enter()
+        elif key == "debug":
             self.debug_page.enter()
         elif key == "account":
             self.account.enter()
@@ -349,13 +360,19 @@ class MainWindow(QMainWindow):
             if self.identity:
                 self.navigate("account")
 
-    def authenticate(self, username, password, registering, callback):
+    def authenticate(self, username, password, registering, callback, new_password=None):
         if self.gateway.state not in READY:
             callback("请先启动网关。")
             return
         credentials = {"username": username, "password": password}
 
+        if new_password is not None:
+            credentials["new_password"] = new_password
+
         def logged_in(status, payload, _):
+            if status == 403 and isinstance(payload, dict) and payload.get("error", {}).get("code") == "initial_password":
+                callback("initial_password")
+                return
             if status == 200 and isinstance(payload, dict) and "profile_id" in payload:
                 self.identity = payload
                 self.epoch += 1
@@ -388,12 +405,16 @@ class MainWindow(QMainWindow):
 
         def received(status, payload, _):
             self.review_polling = False
+            if status == 401 and self.can_manage and self.identity["token"] == token:
+                self.clear_account()
+                self.notice("登录已失效，请重新登录。", error=True)
+                return
             if (not self.can_manage or self.closing or self.identity["token"] != token
                     or status != 200 or not isinstance(payload, dict)):
                 return
             reviews = payload.get("reviews", [])
             if self.review_dialog is not None:
-                if all(item["request_id"] != self.review_dialog.request_id for item in reviews):
+                if self.review_dialog.isEnabled() and all(item["request_id"] != self.review_dialog.request_id for item in reviews):
                     self.review_dialog.done(0)
                 return
             if reviews:
@@ -534,6 +555,8 @@ class MainWindow(QMainWindow):
         self.signing_out = False
         self.banner.hide()
         self.account.clear()
+        self.admin.clear()
+        self.scanner.clear()
         self.debug_page.clear()
         self.preview.clear_text()
         self.preview.run_send.setEnabled(True)
@@ -553,6 +576,7 @@ class MainWindow(QMainWindow):
         if self.closing:
             return
         self.closing = True
+        self.scanner.clear()
         self.gateway.timer.stop()
         self.centralWidget().setEnabled(False)
         self.top_status.setText("正在关闭控制台…")

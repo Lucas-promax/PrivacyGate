@@ -311,3 +311,27 @@ def test_delete_hardlink_preserves_external_file(workspace, tmp_path):
     (workspace.root / "hard").hardlink_to(outside)
     workspace.execute("delete_path", {"path": "hard"})
     assert outside.read_text() == "unchanged"
+
+
+def test_local_review_feedback():
+    from miniagent.cli import request_error
+    for code, hint in (("review_edit_requested", "重发"), ("review_expired", "超时"),
+                       ("unsafe_content", "工具参数"), ("privacy_blocked", "阻断")):
+        response = httpx.Response(422, json={"error": {"code": code, "message": "PRIVATE"}})
+        assert hint in request_error(response)
+        assert "PRIVATE" not in request_error(response)
+    assert "HTTP 502" in request_error(httpx.Response(502, text="broken"))
+
+
+def test_fallback_warns_without_changing_history(workspace):
+    notices = []
+    def respond(request):
+        return httpx.Response(200, headers={"X-PrivacyGate-Fallback": "raw"}, json={
+            "choices": [{"message": {"role": "assistant", "content": "OK"}}]})
+    client = ChatClient({"base_url": "http://127.0.0.1:8787/v1", "model": "default"},
+                        httpx.MockTransport(respond))
+    agent = Agent(client, workspace, notify=notices.append)
+    history = agent.turn([], "hello")
+    history = agent.turn(history, "continue")
+    assert [item["content"] for item in history] == ["hello", "OK", "continue", "OK"]
+    assert len(notices) == 2 and "原文" in notices[0]

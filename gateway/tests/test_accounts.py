@@ -60,6 +60,127 @@ class AccountTests(unittest.TestCase):
             "model": "default", "messages": [{"role": "user", "content": text}],
         })
 
+    def test_migration_preserves_existing_admin_named_user(self):
+        import sqlite3
+        from gateway.accounts import Accounts, password_hash
+        from gateway.profiles import ProfileStore
+
+        store = ProfileStore(self.root / "legacy")
+        profile = store.create({"name": "admin"})
+        with sqlite3.connect(store.root / "accounts.sqlite3") as db:
+            db.execute("CREATE TABLE accounts(username TEXT PRIMARY KEY, profile_id TEXT UNIQUE, "
+                       "salt BLOB, password_hash BLOB)")
+            salt = b"migration-fixture"
+            db.execute("INSERT INTO accounts VALUES (?, ?, ?, ?)",
+                       ("admin", profile.id, salt, password_hash("existing-password", salt)))
+        db.close()
+        accounts = Accounts(store)
+        login = {"username": "admin", "password": "existing-password"}
+        existing = accounts.login(login)
+        self.assertFalse(existing["is_admin"])
+        self.assertEqual(existing["profile_id"], profile.id)
+        accounts.grant_admin("admin")
+        self.assertTrue(accounts.login(login)["is_admin"])
+
+    def test_review_expiry_and_disconnect_do_not_forward(self):
+        from threading import Event
+        from unittest.mock import patch
+        from gateway.errors import GatewayError
+
+        owner = self.account("alice")
+        self.route(owner, level=3, policies=["Hide plans"])
+        service = self.app.state.gateway
+        service.privacy.ner.detect = lambda _: []
+        service.privacy.redactor.analyze = lambda *_: "- plan"
+        service.privacy.redactor.rewrite = lambda text, _: text
+        for disconnected in (True, False):
+            stop = Event()
+            if disconnected:
+                stop.set()
+            clock = [0, 1, 1] if disconnected else [0, 61, 61]
+            with patch("gateway.review.monotonic", side_effect=clock), self.assertRaises(GatewayError) as error:
+                service.complete({"model": "default", "messages": [{"role": "user", "content": "plan"}]},
+                                 profile_id=owner["profile_id"], disconnected=stop)
+            self.assertEqual(error.exception.code, "review_expired")
+            self.assertEqual(service.reviews.pending(owner["profile_id"]), [])
+            self.assertEqual(self.sent, [])
+
+    def test_admin_activation_and_account_controls(self):
+        login = {"username": "admin", "password": "admin"}
+        path = "/admin/accounts"
+        first = self.client.post("/auth/login", json=login)
+        self.assertEqual(first.json()["error"]["code"], "initial_password")
+        self.assertNotIn("token", first.json())
+        admin = self.client.post("/auth/login", json={**login, "new_password": "changed-password"}).raise_for_status().json()
+        self.assertTrue(admin["is_admin"])
+        self.assertEqual(self.client.post("/auth/login", json=login).status_code, 401)
+        headers = self.headers(admin)
+        alice = self.account("alice")
+        self.assertFalse(alice["is_admin"])
+        owner = self.headers(alice)
+        harness = self.headers(self.harness(alice))
+        self.assertEqual(self.client.get(path, headers=owner).status_code, 403)
+        self.assertEqual(self.client.get(path, headers=harness).status_code, 401)
+        self.assertEqual(self.client.get(f"/admin/profiles/{alice['profile_id']}", headers=headers).status_code, 403)
+        members = self.client.get(path, headers=headers).json()["accounts"]
+        self.assertEqual([m["username"] for m in members], ["admin", "alice"])
+        self.assertEqual(members[1]["harness_tokens"], 1)
+        self.assertEqual(set(members[0]), {"username", "is_admin", "disabled", "harness_tokens"})
+        def change(action, name="alice", auth=headers):
+            return self.client.post(path, headers=auth, json={"username": name, "action": action}).status_code
+        self.assertEqual(change("disable", "admin"), 403)
+        self.assertEqual(change("disable", auth=owner), 403)
+        self.assertEqual(change("revoke"), 200)
+        self.assertEqual(self.client.get("/v1/models", headers=harness).status_code, 401)
+        harness = self.headers(self.harness(alice))
+        self.assertEqual(change("disable"), 200)
+        user = {"username": "alice", "password": "fixture-password"}
+        self.assertEqual(self.client.post("/auth/login", json=user).status_code, 401)
+        self.assertEqual(change("enable"), 200)
+        self.assertEqual(self.client.get("/account/tokens", headers=owner).status_code, 401)
+        self.assertEqual(self.client.get("/v1/models", headers=harness).status_code, 401)
+        self.assertEqual(self.client.post("/auth/login", json=user).status_code, 200)
+        with TestClient(create_app(data_dir=self.root)) as reopened:
+            self.assertEqual(reopened.post("/auth/login", json=login).status_code, 401)
+
+    def test_manual_review_stays_scoped_and_rescans_when_skipped(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from time import sleep
+
+        alice, bob = self.account("alice"), self.account("bob")
+        self.route(alice, level=3, policies=["Hide plans"])
+        token = self.harness(alice)
+        privacy = self.app.state.gateway.privacy
+        privacy.ner.detect = lambda _: []
+        privacy.redactor.analyze = lambda *_: "- private plan"
+        privacy.redactor.rewrite = lambda text, _: text
+        path = "/account/reviews"
+        for decision in ("edit", "ignore_gate3"):
+            with ThreadPoolExecutor() as pool:
+                future = pool.submit(self.complete, token, "plan demo@example.com")
+                for _ in range(100):
+                    pending = self.client.get(path, headers=self.headers(alice)).json()["reviews"]
+                    if pending or future.done():
+                        break
+                    sleep(.02)
+                self.assertTrue(pending)
+                review = pending[0]
+                self.assertEqual(review["reason"], "unchanged")
+                self.assertFalse(self.sent)
+                self.assertEqual(self.client.get(path, headers=self.headers(bob)).json()["reviews"], [])
+                url = path + "/" + review["request_id"]
+                body = {"decision": decision}
+                self.assertEqual(self.client.post(url, headers=self.headers(bob), json=body).status_code, 404)
+                self.client.post(url, headers=self.headers(alice), json=body).raise_for_status()
+                response = future.result(timeout=5)
+                self.assertEqual(self.client.post(url, headers=self.headers(alice), json=body).status_code, 404)
+                if decision == "edit":
+                    self.assertEqual(response.json()["error"]["code"], "review_edit_requested")
+                    self.assertFalse(self.sent)
+                else:
+                    self.assertNotIn("demo@example.com", self.sent[0][-1])
+                    self.assertIn("demo@example.com", response.text)
+
     def test_registration_model_selection_and_bidirectional_redaction(self):
         alice = self.account("alice")
         self.route(alice)

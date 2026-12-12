@@ -9,7 +9,7 @@ import httpx
 
 from gateway.api import create_app
 from gateway.config import Route, Settings
-from gateway.privacy import TOKEN
+from gateway.privacy import PrivacyContext, Span, TOKEN
 
 
 def completion(content="A reply", *, tool_arguments=None):
@@ -128,12 +128,41 @@ class GatewayTests(unittest.TestCase):
                          if stage == "gate2" and "张三" in value)
         self.assertLess(first_semantic, first_ner)
 
+    def test_llama_timings_are_discarded_without_dropping_tools(self):
+        self.reply = lambda _: {**completion("", tool_arguments='{"path":"test.txt"}'),
+                                "timings": {"prompt_n": 123}}
+        response = self.post([{"role": "user", "content": "read test.txt"}]).raise_for_status().json()
+        self.assertNotIn("timings", response)
+        self.assertIn("tool_calls", response["choices"][0]["message"])
+
     def test_failed_detector_stops_before_upstream(self):
         self.gate2_down = True
         result = self.post([{"role": "user", "content": "张三"}])
         self.assertEqual(result.status_code, 503)
         self.assertEqual(result.json()["error"]["code"], "detector_unavailable")
         self.assertEqual(self.captured, [])
+
+    def test_semantic_rewrite_preserves_masked_people_and_place(self):
+        engine = self.client.app.state.gateway.privacy
+        route = Route("http://127.0.0.1", "local", gate2=True, restore_pii=True,
+                      gate3_policies=("公司未来的发展计划是隐私",))
+        context = PrivacyContext(engine, route)
+        text = "公司月底将派王甲和赵乙前往江苏开展内部调研，经费两千元。同时准备发布新品。"
+        spans = [Span(text.index(name), text.index(name) + len(name), True)
+                 for name in ("王甲", "赵乙", "江苏")]
+        engine.ner.detect = lambda value: spans if value == text else []
+        with patch.object(engine.redactor._client, "complete", side_effect=[
+            "- 王甲和赵乙前往江苏内部调研、经费和新品发布计划",
+            '{"keep":["p1"]}',
+        ]) as complete:
+            result = context.transform(text, "user", outgoing=True)
+        request = json.loads(complete.call_args.kwargs["user"])
+        self.assertEqual(request["parts"], {
+            "p0": "公司月底将派", "p1": "和", "p2": "前往", "p3": "开展内部调研，经费两千元。同时准备发布新品。",
+        })
+        self.assertNotIn("[PG_", request["inferred_sensitive_information"])
+        self.assertEqual(TOKEN.findall(result), list(context.tokens.values()))
+        self.assertEqual(context.restore(result), "王甲和赵乙 江苏")
 
     def test_invalid_rewrite_stops_before_upstream(self):
         self.drop_placeholder = True
@@ -167,6 +196,12 @@ class GatewayTests(unittest.TestCase):
         result = self.post(messages)
         self.assertEqual(result.status_code, 422)
         self.assertNotIn("fixture@example.com", result.text)
+
+    def test_tool_cannot_write_a_damaged_placeholder(self):
+        for marker in ("PG_0123456789ab_2", "[PG_UNKNOWN]"):
+            self.reply = lambda _: completion(None, tool_arguments=json.dumps({"content": marker}))
+            result = self.post([{"role": "user", "content": "save output"}])
+            self.assertEqual(result.json()["error"]["code"], "unsafe_content")
 
     def test_escaped_tool_arguments_are_checked(self):
         self.reply = lambda _: completion(None, tool_arguments=json.dumps({"path": "张三.txt"}))

@@ -129,6 +129,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         request.state.request_id = uuid4().hex
         body = await read_json(request)
         disconnected = Event()
+        notices = []
 
         async def watch_connection():
             while (await request.receive())["type"] != "http.disconnect":
@@ -140,7 +141,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             result, mapping_mode = await run_in_threadpool(
                 request.app.state.gateway.complete, body, request.state.request_id,
                 profile_id=owner(request, profile_id), session_id=request.headers.get("x-privacygate-session"),
-                disconnected=disconnected,
+                disconnected=disconnected, notices=notices,
             )
         finally:
             watcher.cancel()
@@ -149,6 +150,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         return JSONResponse(result, headers={
             "X-Request-ID": request.state.request_id,
             "X-PrivacyGate-Mapping": mapping_mode,
+            **({"X-PrivacyGate-Fallback": ",".join(notices)} if notices else {}),
         })
 
     @app.post("/v1/chat/completions")
@@ -245,6 +247,15 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             request.app.state.gateway.accounts.revoke(identity["username"], identity["id"], "management")
             request.app.state.preview.clear(identity["id"])
             return {"ok": True}
+
+        @app.get("/admin/accounts")
+        def members(request: Request):
+            return {"accounts": request.app.state.gateway.accounts.members(request.state.identity)}
+
+        @app.post("/admin/accounts")
+        async def manage_member(request: Request):
+            body = await read_json(request, 4096)
+            return await run_in_threadpool(request.app.state.gateway.accounts.manage, request.state.identity, body)
 
         @app.get("/account/avatar")
         def get_avatar(request: Request):

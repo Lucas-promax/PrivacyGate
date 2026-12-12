@@ -63,7 +63,7 @@ class DesktopGateway(QObject):
             request.setRawHeader(b"Authorization", f"Bearer {token}".encode("ascii"))
         if body is not None:
             request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
-        data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        data = b"" if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         reply = self.http.sendCustomRequest(request, method.encode("ascii"), data)
 
         def finished():

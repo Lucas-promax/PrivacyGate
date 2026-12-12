@@ -60,6 +60,115 @@ class AccountTests(unittest.TestCase):
             "model": "default", "messages": [{"role": "user", "content": text}],
         })
 
+    def test_password_change_keeps_only_current_login_and_harness(self):
+        first = self.account("alice")
+        owner = self.headers(first)
+        login = {"username": "alice", "password": "fixture-password"}
+        second = self.headers(self.client.post("/auth/login", json=login).json())
+        harness = self.headers(self.harness(first))
+        path = "/account/password"
+        change = {"current_password": login["password"], "new_password": "different-password"}
+        self.assertEqual(self.client.put(path, headers=harness, json=change).status_code, 401)
+        for invalid in ({"current_password": "wrong"}, {"new_password": "short"},
+                        {"new_password": login["password"]}, {"username": "admin"}):
+            self.assertIn(self.client.put(path, headers=owner, json={**change, **invalid}).status_code, (400, 403))
+        self.client.put(path, headers=owner, json=change).raise_for_status()
+        self.assertEqual(self.client.get("/account/routes", headers=owner).status_code, 200)
+        self.assertEqual(self.client.get("/account/routes", headers=second).status_code, 401)
+        self.assertEqual(self.client.get("/v1/models", headers=harness).status_code, 200)
+        self.assertEqual(self.client.post("/auth/login", json=login).status_code, 401)
+        with TestClient(create_app(data_dir=self.root)) as restarted:
+            restarted.post("/auth/login", json={**login, "password": change["new_password"]}).raise_for_status()
+
+    def test_transfer_portable_and_authenticated_snapshot(self):
+        alice, bob = self.account("alice"), self.account("bob")
+        a, b = self.headers(alice), self.headers(bob)
+        self.route(alice)
+        key = alice["profile_id"]
+        token = self.harness(alice)
+        self.client.post("/account/semantic/rules", headers=a, json={"name": "测试", "text": "隐去财务信息"}).raise_for_status()
+        self.complete(token, "demo@example.com").raise_for_status()
+        base = f"/admin/profiles/{key}"
+        self.client.post(base + "/sessions", headers=a, json={"model": "default"}).raise_for_status()
+        portable = self.client.get("/account/export", headers=a).raise_for_status().json()
+        backup = self.client.get("/account/backup", headers=a).raise_for_status().json()
+        self.assertEqual(len(portable["history"]["audit"]), 1)
+        self.assertEqual(len(portable["history"]["sessions"]), 1)
+        self.assertNotIn("demo@example.com", str(portable))
+        self.assertNotIn("credential_id", str(portable))
+        self.assertNotIn("隐去财务信息", str(backup))
+        for data in (portable, backup):
+            for secret in (token["token"], "fixture-password", "fixture-upstream-one", key):
+                self.assertNotIn(secret, str(data))
+        self.assertEqual(self.client.get("/account/backup", headers=self.headers(token)).status_code, 401)
+
+        def restore(user, data, version=None):
+            headers = self.headers(user)
+            if version is None:
+                version = self.client.get("/admin/profiles/" + user["profile_id"], headers=headers).json()["config_version"]
+            return self.client.post("/account/import", headers=headers, json={"config_version": version, "data": data})
+
+        self.assertEqual(restore(bob, backup).status_code, 400)
+        self.assertEqual(restore(alice, {**backup, "payload": "AAAA" + backup["payload"][4:]}).status_code, 400)
+        self.assertEqual(restore(alice, portable, 0).status_code, 409)
+        self.assertEqual(restore(bob, {**portable, "settings": {**portable["settings"], "enabled": False}}).status_code, 400)
+        self.assertEqual(restore(bob, portable).raise_for_status().json()["rules"], 1)
+        self.assertFalse(self.client.get("/account/routes", headers=b).json()["routes"][0]["has_api_key"])
+        self.assertEqual(self.client.get("/admin/audit", headers=b).json()["events"], [])
+        self.client.delete("/account/routes/one", headers=a).raise_for_status()
+        db = self.app.state.gateway.profiles.db(key)
+        with db.connect() as connection:
+            connection.execute("DELETE FROM sessions")
+            connection.execute("DELETE FROM audit_events")
+        self.assertTrue(restore(alice, backup).raise_for_status().json()["backup"])
+        restore(alice, backup).raise_for_status()
+        self.assertEqual(len(db.events()), 1)
+        self.assertEqual(len(db.sessions(100, 0)), 1)
+        self.complete(token, "hello").raise_for_status()
+        self.assertEqual(self.sent[-1][1], "Bearer fixture-upstream-one")
+
+    def test_restore_rolls_back_failed_settings_write(self):
+        from unittest.mock import patch
+        from gateway.profiles import atomic_json
+
+        alice = self.account("alice")
+        self.route(alice)
+        headers = self.headers(alice)
+        backup = self.client.get("/account/backup", headers=headers).json()
+        self.client.delete("/account/routes/one", headers=headers).raise_for_status()
+        store = self.app.state.gateway.profiles
+        key = alice["profile_id"]
+        before = store.get(key)
+
+        def write(path, data):
+            if path.name == "settings.json":
+                raise OSError("disk full")
+            atomic_json(path, data)
+
+        with patch("gateway.storage.persistence.atomic_json", side_effect=write):
+            result = self.client.post("/account/import", headers=headers,
+                                      json={"config_version": before.config_version, "data": backup})
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(store.get(key), before)
+        self.assertFalse((store.profiles / key / "avatar.json").exists())
+        with store.db(key).connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM upstream_keys").fetchone()[0], 0)
+
+    def test_export_full_inference_result_uses_capture_lifetime(self):
+        alice, bob = self.account("alice"), self.account("bob")
+        self.route(alice)
+        owner = self.headers(alice)
+        self.client.put("/account/debug", headers=owner, json={"enabled": True}).raise_for_status()
+        self.answer = "长回复" * 10000
+        request = self.complete(self.harness(alice), "input@example.com").raise_for_status()
+        path = "/account/debug/" + request.headers["x-request-id"] + "/result"
+        data = self.client.get(path, headers=owner).raise_for_status().json()
+        self.assertEqual(data["result"], request.json())
+        self.assertNotIn("input@example.com", str(data))
+        self.assertEqual(self.client.get(path, headers=self.headers(bob)).status_code, 404)
+        self.client.put("/account/debug", headers=owner, json={"enabled": False}).raise_for_status()
+        self.assertEqual(self.client.get(path, headers=owner).status_code, 404)
+
     def test_migration_preserves_existing_admin_named_user(self):
         import sqlite3
         from gateway.accounts import Accounts, password_hash

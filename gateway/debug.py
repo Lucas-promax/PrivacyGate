@@ -24,8 +24,11 @@ class Trace:
     findings: list = field(default_factory=list)
     tokens: dict = field(default_factory=dict)
     omitted_findings: int = 0
+    reply: dict | None = None
 
     def put(self, stage, value):
+        if stage == "returned":
+            self.reply = value
         self.stages[stage] = excerpt(json.dumps(value, ensure_ascii=False, indent=2), MAX_STAGE_CHARS)
 
     def hit(self, gate, kind, value, entity_type=None, restorable=None, offset=None):
@@ -77,17 +80,21 @@ class DebugTraces:
             self._prune(monotonic())
             if self._enabled.get(profile) != generation:
                 return
-            self._records[profile, request] = {"stages": trace.stages, "findings": trace.findings,
+            self._records[profile, request] = {"reply": trace.reply, "stages": trace.stages, "findings": trace.findings,
                                                "omitted_findings": trace.omitted_findings,
                                                "action": action, "hits": hits, "mapping_mode": mapping_mode,
                                                "session_id": session_id}
             while len(self._records) > MAX_TRACES:
                 self._records.popitem(last=False)
 
-    def get(self, profile, request):
+    def get(self, profile, request, *, export=False):
         with self._lock:
             self._prune(monotonic())
             record = self._records.get((profile, request))
             if record is None:
                 raise GatewayError(404, "debug_trace_not_found", "No capture for this request.")
-            return record
+            if export:
+                if record["reply"] is None:
+                    raise GatewayError(404, "result_missing", "该请求没有可导出的模型回复。")
+                return {"request_id": request, "action": record["action"], "result": record["reply"]}
+            return {k: v for k, v in record.items() if k != "reply"}

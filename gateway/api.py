@@ -29,6 +29,7 @@ from .semantic import update_library
 from .providers import ChatUpstream
 from .service import GatewayService
 from .storage.mappings import SessionMappings
+from .storage.persistence import LIMIT, Persistence
 
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0, le=2**31 - 1)]
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             app.state.gateway = GatewayService(profiles, privacy, ChatUpstream(client), accounts, runtime)
             app.state.routes = ManagedRoutes(accounts) if accounts else None
             app.state.preview = PrivacyPreview()
+            app.state.persistence = Persistence(accounts) if accounts else None
 
             async def expire_debug_data():
                 while True:
@@ -248,6 +250,25 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             request.app.state.preview.clear(identity["id"])
             return {"ok": True}
 
+        @app.put("/account/password")
+        async def change_password(request: Request):
+            body = await read_json(request, 4096)
+            return await run_in_threadpool(request.app.state.gateway.accounts.change_password,
+                                           request.state.identity, body)
+
+        @app.get("/account/export")
+        @app.get("/account/backup")
+        def export_account(request: Request):
+            result = request.app.state.persistence.export(owner(request), backup=request.url.path.endswith("/backup"))
+            return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+        @app.post("/account/import")
+        async def import_account(request: Request):
+            body = await read_json(request, LIMIT)
+            result = await run_in_threadpool(request.app.state.persistence.restore, owner(request), body)
+            request.app.state.preview.clear(request.state.identity["id"])
+            return result
+
         @app.get("/admin/accounts")
         def members(request: Request):
             return {"accounts": request.app.state.gateway.accounts.members(request.state.identity)}
@@ -282,6 +303,11 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         @app.get("/account/debug/{request_id}")
         def debug_trace(request_id: str, request: Request):
             record = request.app.state.gateway.debug.get(owner(request), request_id)
+            return JSONResponse(record, headers={"Cache-Control": "no-store"})
+
+        @app.get("/account/debug/{request_id}/result")
+        def export_result(request_id: str, request: Request):
+            record = request.app.state.gateway.debug.get(owner(request), request_id, export=True)
             return JSONResponse(record, headers={"Cache-Control": "no-store"})
 
         @app.get("/account/reviews")

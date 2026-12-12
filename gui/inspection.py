@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QMessageBox, QSplitter, QTabWidget, QVBoxLayout, QWidget
 
+from .files import save_dialog
 from .semantic import SelectionDialog, item_name
 from .widgets import (
     ACTIONS, LEVELS, MAPPING_MODES, MODES, SelectBox, button, card, date_time, editor, fill_table, hit_summary, label, page, table,
@@ -100,7 +101,13 @@ class Preview:
         layout.addWidget(self.rewrite_card)
         report, box = card("本次检测命中")
         self.details_button = button("查看逐步检测详情", self.show_steps)
-        box.addWidget(self.details_button, 0, Qt.AlignmentFlag.AlignLeft)
+        row = QHBoxLayout()
+        row.addWidget(self.details_button)
+        self.export_button = button("导出检测与推理结果", self.export_result)
+        self.export_button.setEnabled(False)
+        row.addWidget(self.export_button)
+        row.addStretch()
+        box.addLayout(row)
         self.summary = label("等待检测", "muted", wrap=True)
         box.addWidget(self.summary)
         self.findings = findings_table()
@@ -163,7 +170,15 @@ class Preview:
         self.summary.setText("等待检测")
         self.steps = []
         self.details_button.setEnabled(False)
+        self.export_button.setEnabled(False)
+        self.detection_result = None
         fill_table(self.findings, [])
+
+    def export_result(self):
+        if self.detection_result is not None:
+            save_dialog(self.app, "privacygate-preview.json", {
+                **self.detection_result, "restored_reply": self.returned.toPlainText(),
+            })
 
     def show_steps(self):
         dialog = QDialog(self.view)
@@ -228,6 +243,13 @@ class Preview:
                 summary += f"   ·   另有 {payload['omitted_findings']} 条未展示"
             self.summary.setText(summary)
             self.steps = payload.get("steps", [])
+            self.detection_result = {
+                "level": level, "action": action, "hits": payload["hits"], "forwarded": sent,
+                "rewrite": payload.get("rewrite"),
+                "outputs": [{"stage": item["stage"], "output": item["output"]}
+                            for item in self.steps if "output" in item],
+            }
+            self.export_button.setEnabled(True)
             self.details_button.setEnabled(bool(self.steps))
             rewrite = payload.get("rewrite")
             if rewrite:
@@ -396,7 +418,12 @@ class DebugPage:
 
         chain, box = card("所选请求的处理阶段")
         self.trace_status = label("选择一条已抓取的请求。", "muted", wrap=True)
-        box.addWidget(self.trace_status)
+        row = QHBoxLayout()
+        row.addWidget(self.trace_status, 1)
+        self.export_button = button("导出 AI 回复", self.export_reply)
+        self.export_button.setEnabled(False)
+        row.addWidget(self.export_button)
+        box.addLayout(row)
         self.stages = {}
         tabs = QTabWidget()
         for step, title in self.STAGES.items():
@@ -493,7 +520,14 @@ class DebugPage:
         self.mapping_mode.clear()
         self.clear_trace()
 
+    def export_reply(self):
+        key = self.selected_request
+        if key:
+            self.app.request("GET", f"/account/debug/{key}/result",
+                             callback=lambda data: save_dialog(self.app, f"reply-{key}.json", data))
+
     def clear_trace(self):
+        self.export_button.setEnabled(False)
         for widget in self.stages.values():
             widget.clear()
         show_findings(self.findings, [])
@@ -565,6 +599,7 @@ class DebugPage:
             if "stages" not in payload:
                 self.trace_status.setText(f"{request_id} · 该请求没有可用的原文抓取。上方仍可查看 SQLite 审计。")
                 return
+            self.export_button.setEnabled("returned" in payload["stages"])
             for step, text in payload["stages"].items():
                 if step in self.stages:
                     self.stages[step].setPlainText(text)

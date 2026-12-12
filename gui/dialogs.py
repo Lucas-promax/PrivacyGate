@@ -126,6 +126,45 @@ class AuthDialog(QDialog):
             self.accept()
 
 
+class PasswordDialog(QDialog):
+    def __init__(self, app):
+        super().__init__(app)
+        self.app = app
+        self.setWindowTitle("修改密码")
+        self.setMinimumWidth(430)
+        box = QVBoxLayout(self)
+        form = QFormLayout()
+        self.current = edit("输入当前密码", secret=True)
+        self.new = edit("8 至 256 个字符", secret=True)
+        self.confirm = edit("再次输入新密码", secret=True)
+        for title, field in (("当前密码", self.current), ("新密码", self.new), ("确认密码", self.confirm)):
+            field.setMaxLength(256)
+            form.addRow(title, field)
+        box.addLayout(form)
+        box.addWidget(label("修改后其他管理端需重新登录。已有接入令牌继续有效。", "muted", wrap=True))
+        self.error = label("", "error", wrap=True)
+        box.addWidget(self.error)
+        self.save = button("保存新密码", self.submit, "primary")
+        box.addWidget(self.save)
+
+    def submit(self):
+        old, new = self.current.text(), self.new.text()
+        if not old or len(new) < 8 or old == new:
+            self.error.setText("请输入当前密码及不同的新密码，新密码至少 8 个字符。")
+            return
+        if new != self.confirm.text():
+            self.error.setText("两次新密码不一致。")
+            return
+        self.save.setEnabled(False)
+        self.app.request("PUT", "/account/password", body={"current_password": old, "new_password": new},
+                         callback=lambda _: self.accept(), on_error=self.error.setText,
+                         settled=lambda: self.save.setEnabled(True))
+
+    def reject(self):
+        if self.save.isEnabled():
+            super().reject()
+
+
 class RouteDialog(QDialog):
     def __init__(self, parent, route=None):
         super().__init__(parent)

@@ -12,7 +12,10 @@ from PySide6.QtWidgets import (
     QMessageBox, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from .dialogs import PolicyDialog, RouteDialog
+from gateway.resources import check_resources
+
+from .dialogs import PasswordDialog, PolicyDialog, RouteDialog
+from .files import export_account, import_account
 from .motion import AvatarButton, icon
 from .semantic import item_name
 from .widgets import (
@@ -54,6 +57,17 @@ class Overview:
         controls.addWidget(self.service_action)
         box.addLayout(controls)
         layout.addWidget(hero)
+        resources, row = card()
+        line = QHBoxLayout()
+        self.resource_summary = label("", "sectionTitle", wrap=True)
+        line.addWidget(self.resource_summary, 1)
+        line.addWidget(button("重新检查", self.check_resources))
+        row.addLayout(line)
+        self.resource_details = label("", "muted", wrap=True)
+        self.resource_details.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        row.addWidget(self.resource_details)
+        layout.addWidget(resources)
+        self.check_resources()
 
         policy, box = card()
         header = QHBoxLayout()
@@ -104,6 +118,14 @@ class Overview:
         box.addLayout(actions)
         layout.addWidget(setup)
         layout.addStretch()
+
+    def check_resources(self):
+        local = not getattr(self.app.gateway.args, "manual_detectors", False)
+        issues = check_resources(local_models=local, desktop=True)
+        self.resource_summary.setText(f"资源检查 · {len(issues)} 项需要处理" if issues else
+                                      "本地模型和语料文件可读" if local else "语料文件可读 · 模型由外部服务提供")
+        self.resource_details.setText("\n\n".join(issues))
+        self.resource_details.setVisible(bool(issues))
 
     def update(self):
         status = self.app.gateway.state
@@ -284,6 +306,7 @@ class Account:
         row.addWidget(self.upload)
         row.addWidget(self.reset)
         row.addStretch()
+        row.addWidget(button("修改密码", self.password))
         row.addWidget(button("切换账号", lambda: app.sign_out(switch=True)))
         row.addWidget(button("退出登录", app.sign_out))
         box.addLayout(row)
@@ -303,6 +326,15 @@ class Account:
         box.addLayout(options)
         box.addWidget(label("前两项仅处理 L3 失败。暂停询问 60 秒后阻断，自动跳过则继续执行 L1/L2。对话优先会逐级降级，必要时发送含隐私的原文。命中阻断模式仍生效。", "muted", wrap=True))
         layout.addWidget(preferences)
+        transfer, box = card("用户数据")
+        box.addWidget(label("导出包含配置、头像、审计和会话摘要。加密备份另含路由密钥和持久映射，仅限本机原账号恢复。", "muted", wrap=True))
+        row = QHBoxLayout()
+        row.addWidget(button("导出数据", lambda: export_account(app, "export")))
+        row.addWidget(button("加密备份", lambda: export_account(app, "backup")))
+        row.addWidget(button("导入 / 恢复", lambda: import_account(app)))
+        row.addStretch()
+        box.addLayout(row)
+        layout.addWidget(transfer)
         tokens, box = card("Harness 接入令牌")
         box.addWidget(label("为不同客户端分别生成令牌。完整令牌会在创建时显示一次。", "muted", wrap=True))
         actions = QHBoxLayout()
@@ -319,6 +351,12 @@ class Account:
         )
         box.addWidget(self.table, 1)
         layout.addWidget(tokens, 1)
+
+    def password(self):
+        dialog = PasswordDialog(self.app)
+        if dialog.exec() == QDialog.Accepted:
+            self.app.notice("密码已修改，其他管理端已注销。")
+        dialog.deleteLater()
 
     def clear(self):
         self.items = []

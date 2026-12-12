@@ -21,6 +21,7 @@ from .widgets import PageViewport, button, label, stylesheet
 
 
 ERRORS = {
+    "storage_error": "本地数据读写失败，请检查数据目录权限和剩余空间。",
     "invalid_login": "用户名或密码不正确。",
     "username_taken": "这个用户名已注册。",
     "detector_unavailable": "当前路由所需的本地检测器未就绪，请检查检测器日志。",
@@ -108,6 +109,7 @@ class MainWindow(QMainWindow):
         if not hasattr(qt_app, "privacygate_input"):
             qt_app.privacygate_input = PinyinInput(qt_app)
         self.pinyin = qt_app.privacygate_input
+        self.pinyin.unavailable.connect(self.pinyin_error)
         self.input_mode = button("", self.pinyin.toggle, "tool")
         self.input_mode.setMinimumWidth(54)
         self.pinyin.mode_changed.connect(self.update_input_mode)
@@ -202,6 +204,9 @@ class MainWindow(QMainWindow):
             item.setMinimumHeight(round(52 * self.scale))
             item.update()
         self.update_window_tools()
+
+    def pinyin_error(self):
+        self.notice("无法读取拼音词库，请改用系统输入法。", error=True)
 
     def update_input_mode(self):
         self.input_mode.setText(("中" if self.pinyin.chinese else "英") if self.pinyin.local else "拼音")

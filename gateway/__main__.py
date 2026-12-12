@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+import sqlite3
 import sys
 
 import uvicorn
@@ -9,6 +10,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .accounts import Accounts
 from .profiles import ProfileStore
+from .resources import check_resources
 from .api import create_app
 from .config import load_settings
 from .errors import GatewayError
@@ -34,11 +36,15 @@ def main():
             Accounts(ProfileStore(args.data_dir, None)).grant_admin(args.grant_admin)
             print("Administrator enabled. Sign in again to access account management.")
             return
+        for warning in check_resources(local_models=not args.manual_detectors):
+            print(f"资源检查 · {warning}", file=sys.stderr, flush=True)
         settings = load_settings(args.config) if args.config and not initialized else None
         app = create_app(settings, data_dir=args.data_dir, auto_detectors=not args.manual_detectors)
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
-    except (OSError, ValueError, TypeError, KeyError, GatewayError) as error:
-        parser.error(str(error))
+    except (OSError, sqlite3.Error) as error:
+        parser.error(f"无法读写本地资源，请检查数据目录、文件权限和磁盘空间。{error}")
+    except (ValueError, TypeError, KeyError, GatewayError) as error:
+        parser.error(f"无法加载网关配置，请检查 service.json 和用户配置。{error}")
     print(f"Harness Base URL: http://127.0.0.1:{args.port}/v1", flush=True)
     print(f"Terminal management: {sys.executable} -m gateway.manage --port {args.port}", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False, access_log=False)

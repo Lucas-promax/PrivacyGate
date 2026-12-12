@@ -187,11 +187,15 @@ class ProfileStore:
         path = self._directory(key) / "settings.json"
         if path.is_symlink():
             raise OSError("Invalid profile settings file")
-        data = json.loads(path.read_text(encoding="utf-8"))
-        version = data.pop("config_version")
-        if type(version) is not int or version < 1 or data.pop("id") != key:
-            raise ValueError("Invalid profile configuration identity")
-        profile = Profile.parse(key, version, data)
+        try:
+            with self._lock:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            version = data.pop("config_version")
+            if type(version) is not int or version < 1 or data.pop("id") != key:
+                raise ValueError
+            profile = Profile.parse(key, version, data)
+        except (KeyError, TypeError, AttributeError, ValueError, RecursionError):
+            raise GatewayError(503, "profile_corrupt", "用户配置文件损坏，请检查 settings.json 或从备份恢复。") from None
         if active and not profile.enabled:
             raise GatewayError(403, "profile_disabled", "This profile is disabled.")
         return profile
@@ -209,11 +213,15 @@ class ProfileStore:
         if path.is_symlink():
             raise OSError("Invalid profile avatar file")
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            with self._lock:
+                return self.validate_avatar(json.loads(path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return {"image": None}
+        except (ValueError, RecursionError, GatewayError):
+            raise GatewayError(503, "avatar_corrupt", "头像文件损坏，请重新上传或恢复默认头像。") from None
 
-    def save_avatar(self, key: str, body) -> dict:
+    @staticmethod
+    def validate_avatar(body) -> dict:
         if not isinstance(body, dict) or body.keys() != {"image"}:
             raise invalid("Supply an avatar image or null.")
         image = body["image"]
@@ -230,7 +238,10 @@ class ProfileStore:
             except ValueError:
                 raise invalid("Use a PNG avatar of up to 256 by 256 pixels and 256 KiB.") from None
             image = b64encode(data).decode("ascii")
-        result = {"image": image}
+        return {"image": image}
+
+    def save_avatar(self, key: str, body) -> dict:
+        result = self.validate_avatar(body)
         path = self._directory(key) / "avatar.json"
         with self._lock:
             atomic_json(path, result)

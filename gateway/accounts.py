@@ -127,26 +127,52 @@ class Accounts:
             credentials({"username": username, "password": new_password}, registering=True)
             salt = secrets.token_bytes(16)
             with self.connect() as db:
+                updated = password_hash(new_password, salt)
                 changed = db.execute("""UPDATE accounts SET salt=?, password_hash=?, initial_password=0
                                         WHERE username=? AND initial_password=1 AND password_hash=?""",
-                                     (salt, password_hash(new_password, salt), username, expected))
+                                     (salt, updated, username, expected))
+                expected = updated
                 if not changed.rowcount:
                     raise unauthorized()
         elif new_password is not None:
             raise invalid("Initial password already changed.")
-        return {**self.issue(username, "management", "CLI login"), "profile_id": row["profile_id"],
+        return {**self.issue(username, "management", "CLI login", verified_hash=expected), "profile_id": row["profile_id"],
                 "username": username, "is_admin": bool(row["is_admin"])}
 
-    def issue(self, username, scope, label):
+    def change_password(self, identity, body):
+        if not isinstance(body, dict) or body.keys() != {"current_password", "new_password"}:
+            raise invalid("请提供当前密码和新密码。")
+        username = identity["username"]
+        old, new = body["current_password"], body["new_password"]
+        if not isinstance(old, str) or not 1 <= len(old) <= 256:
+            raise invalid("请输入当前密码。")
+        if not isinstance(new, str) or not 8 <= len(new) <= 256 or new == old:
+            raise invalid("新密码须为 8 至 256 个字符，且不能与当前密码相同。")
+        with self.connect() as db:
+            row = db.execute("SELECT salt, password_hash FROM accounts WHERE username=?", (username,)).fetchone()
+            if not row or not hmac.compare_digest(row["password_hash"], password_hash(old, row["salt"])):
+                raise GatewayError(403, "wrong_password", "当前密码不正确。")
+            salt = secrets.token_bytes(16)
+            digest = password_hash(new, salt)
+            changed = db.execute("""UPDATE accounts SET salt=?, password_hash=?
+                                    WHERE username=? AND disabled=0 AND password_hash=?""",
+                                 (salt, digest, username, row["password_hash"]))
+            if not changed.rowcount:
+                raise unauthorized()
+            db.execute("DELETE FROM tokens WHERE username=? AND scope='management' AND id<>?",
+                       (username, identity["id"]))
+        return {"ok": True}
+
+    def issue(self, username, scope, label, *, verified_hash=None):
         prefix = "pgm" if scope == "management" else "pgh"
         token = f"{prefix}_{secrets.token_urlsafe(32)}"
         key, now = uuid4().hex, int(time())
         expiry = now + 12 * 3600 if scope == "management" else None
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            active = db.execute("SELECT 1 FROM accounts WHERE username=? AND disabled=0 AND initial_password=0",
+            active = db.execute("SELECT password_hash FROM accounts WHERE username=? AND disabled=0 AND initial_password=0",
                                 (username,)).fetchone()
-            if not active:
+            if not active or (verified_hash is not None and active["password_hash"] != verified_hash):
                 raise unauthorized()
             if expiry is not None:
                 db.execute("DELETE FROM tokens WHERE expires_at <= ?", (now,))

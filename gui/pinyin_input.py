@@ -14,6 +14,7 @@ MAX_PINYIN = 48
 
 class PinyinInput(QObject):
     mode_changed = Signal()
+    unavailable = Signal()
 
     def __init__(self, app):
         super().__init__(app)
@@ -159,7 +160,14 @@ class PinyinInput(QObject):
 
     def update_composition(self):
         self.page = 0
-        self.options = self.candidates(self.pending)
+        try:
+            self.options = self.candidates(self.pending)
+        except (ImportError, OSError, ValueError, KeyError, TypeError):
+            self.commit(self.pending)
+            self.chinese = False
+            self.mode_changed.emit()
+            self.unavailable.emit()
+            return
         self.send_event(QInputMethodEvent(self.pending, []))
         self.show_candidates()
 

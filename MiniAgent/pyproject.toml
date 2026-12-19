@@ -9,7 +9,11 @@ description = "Minimal workspace-scoped coding agent for PrivacyGate testing"
 requires-python = ">=3.11"
 dependencies = ["langgraph>=1.0,<2", "httpx>=0.28,<1", "prompt-toolkit>=3.0,<4"]
 
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.8,<7"]
+
 [project.scripts]
+miniagent-gui = "miniagent.gui:main"
 miniagent = "miniagent.cli:main"
 
 [tool.setuptools.packages.find]

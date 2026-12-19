@@ -35,3 +35,12 @@ def api_key(config):
     if not isinstance(key, str) or not key.strip():
         raise ValueError("模型 API Key 未配置")
     return key
+
+
+def save_settings(settings):
+    """Use the same local JSON configuration as the terminal client."""
+    from tempfile import NamedTemporaryFile
+    DATA_ROOT.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with NamedTemporaryFile("w", dir=DATA_ROOT, encoding="utf-8", delete=False) as f:
+        json.dump(settings, f, ensure_ascii=False, indent=2)
+    Path(f.name).replace(DATA_ROOT / "settings.json")

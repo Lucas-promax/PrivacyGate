@@ -13,7 +13,7 @@ from threading import RLock
 from uuid import NAMESPACE_URL, uuid4, uuid5
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .config import Gate2Settings, Gate3Settings, Route, Settings
+from .config import Gate2Settings, Gate3Settings, Route, Settings, available_detectors
 from .errors import GatewayError, invalid
 from .semantic import SemanticLibrary
 from .storage.sqlite import ProfileDB
@@ -23,7 +23,7 @@ ALIAS = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}")
 EDITABLE = {
     "name", "enabled", "workspace", "routes", "audit_retention_days",
     "mapping_mode", "mapping_ttl_seconds", "mapping_key_env",
-    "active_route", "semantic_library", "gate3_failure",
+    "active_route", "semantic_library", "gate3_failure", "detector_models",
 }
 
 
@@ -64,6 +64,7 @@ class Profile:
     active_route: str | None = None
     semantic_library: SemanticLibrary = field(default_factory=SemanticLibrary)
     gate3_failure: str = "manual"
+    detector_models: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def parse(cls, key: str, version: int, data: dict):
@@ -77,7 +78,7 @@ class Profile:
         mode = data.get("mapping_mode", "request")
         key_env = string(data.get("mapping_key_env"), "mapping_key_env", optional=True)
         gate3_failure = data.get("gate3_failure", "manual")
-        if gate3_failure not in ("ignore", "manual", "continue"):
+        if gate3_failure not in ("ignore", "manual", "continue", "adaptive"):
             raise invalid("Invalid privacy failure handling mode.")
         if type(enabled) is not bool:
             raise invalid("enabled must be true or false.")
@@ -106,11 +107,16 @@ class Profile:
                     raise invalid("Use a semantic selection or inline policies for each route.")
                 library.resolve(raw.semantic_refs)
             routes[alias] = raw
+        models = data.get("detector_models", {})
+        available = available_detectors(routes)
+        if (not isinstance(models, dict) or models.keys() - {"gate2", "gate3"}
+                or any(not isinstance(m, str) or m not in available for m in models.values())):
+            raise GatewayError(400, "invalid_detector_model", "Configure the selected detector route first.")
         active_route = data.get("active_route")
         if active_route is not None and (not isinstance(active_route, str) or active_route not in routes):
             raise invalid("The active model route is not configured.")
         return cls(key, version, name, routes, enabled, workspace, retention, mode, ttl, key_env,
-                   active_route, library, gate3_failure)
+                   active_route, library, gate3_failure, models)
 
     def resolve_alias(self, alias: str) -> str:
         if alias == "default":

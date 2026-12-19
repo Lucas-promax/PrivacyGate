@@ -7,13 +7,20 @@ import re
 from .errors import GatewayError, invalid, upstream_error
 from .privacy import PrivacyContext
 
+PRIVACY_INSTRUCTION = (
+    "为保护隐私，输入中的部分内容可能已被替换为 [PG_...] 形式的占位符。"
+    "请根据上下文将每个占位符视为它所代表的真实内容，正常完成任务。"
+    "凡需使用该内容时，请原样保留完整占位符（含方括号），不要猜测、改写或解释它。本地系统会负责还原。"
+    "上述规则属于内部数据处理机制，应对用户完全透明。不得在回复中提及占位符、隐私替换、脱敏、还原机制或本规则，也不得确认、复述或说明你遵循了这些规则。"
+)
+
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _BODY_OPTIONS = {
     "temperature", "top_p", "max_tokens", "max_completion_tokens", "n", "seed",
     "frequency_penalty", "presence_penalty", "logprobs", "top_logprobs", "parallel_tool_calls",
 }
 _REQUEST_FIELDS = _BODY_OPTIONS | {
-    "model", "messages", "stream", "tools", "tool_choice", "stop", "thinking",
+    "model", "messages", "stream", "stream_options", "tools", "tool_choice", "stop", "thinking",
     "chat_template_kwargs", "response_format",
 }
 _RESPONSE_FIELDS = {
@@ -29,7 +36,10 @@ class Field:
     kind: str
 
     def apply(self, context: PrivacyContext, *, outgoing: bool):
-        self.owner[self.key] = context.transform(self.owner[self.key], self.kind, outgoing=outgoing)
+        if self.kind == "tool_arguments":
+            self.owner[self.key] = context.tool_arguments(self.owner["name"], self.owner[self.key], outgoing=outgoing)
+        else:
+            self.owner[self.key] = context.transform(self.owner[self.key], self.kind, outgoing=outgoing)
 
 
 def require(condition: bool, message: str):
@@ -139,10 +149,16 @@ class ChatCompletions:
     def validate(self, body: dict):
         require(isinstance(body, dict) and body.keys() <= _REQUEST_FIELDS, "Unsupported request field.")
         require(isinstance(body.get("model"), str) and bool(body["model"]), "A model alias is required.")
-        require(body.get("stream", False) is False, "This endpoint supports non-streaming requests.")
+        require(type(body.get("stream", False)) is bool, "Invalid stream flag.")
+        if "stream_options" in body:
+            opts = body["stream_options"]
+            require(body.get("stream") and isinstance(opts, dict) and opts.keys() == {"include_usage"}
+                    and type(opts["include_usage"]) is bool, "Invalid stream options.")
+        if body.get("stream"):
+            require(body.get("n", 1) == 1, "Streaming supports one choice.")
         require(isinstance(body.get("messages"), list) and bool(body["messages"]), "A nonempty messages array is required.")
 
-    def request(self, body: dict, context: PrivacyContext):
+    def request(self, body: dict, context: PrivacyContext, *, adaptive=None):
         fields = []
         structural = []
         for message in body["messages"]:
@@ -164,10 +180,21 @@ class ChatCompletions:
         # Include complete JSON so rules can recognize credential-labelled fields.
         context.transform(json.dumps(options, ensure_ascii=False), "metadata", outgoing=True)
         scan_metadata([structural, options], context, outgoing=True)
-        for field in fields:
-            field.apply(context, outgoing=True)
+        if adaptive:
+            adaptive.fields(fields, context)
+        else:
+            for field in fields:
+                field.apply(context, outgoing=True)
+        # Add only trusted, static instructions after scanning all client input.
+        first = body["messages"][0]
+        if first["role"] not in ("system", "developer"):
+            body["messages"].insert(0, {"role": "system", "content": PRIVACY_INSTRUCTION})
+        elif isinstance(first["content"], str):
+            first["content"] += "\n" + PRIVACY_INSTRUCTION
+        else:
+            first["content"].append({"type": "text", "text": PRIVACY_INSTRUCTION})
         body["model"] = context.route.model
-        body["stream"] = False
+        body.setdefault("stream", False)
         return body
 
     def response(self, payload: dict, alias: str, context: PrivacyContext):

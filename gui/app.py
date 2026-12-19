@@ -5,9 +5,10 @@ from base64 import b64decode
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QHBoxLayout, QMainWindow, QVBoxLayout, QWidget,
+    QApplication, QButtonGroup, QHBoxLayout, QMainWindow, QScrollArea, QVBoxLayout, QWidget,
 )
 
+from .workbench import Workbench
 from .admin import AdminPage
 from .scanner import Scanner
 from .client import DesktopGateway, READY
@@ -24,10 +25,11 @@ ERRORS = {
     "storage_error": "本地数据读写失败，请检查数据目录权限和剩余空间。",
     "invalid_login": "用户名或密码不正确。",
     "username_taken": "这个用户名已注册。",
-    "detector_unavailable": "当前路由所需的本地检测器未就绪，请检查检测器日志。",
+    "detector_unavailable": "检测器未就绪，请检查模型设置和运行日志。",
     "preview_not_found": "测试映射已过期，请重新运行出站检测。",
     "debug_trace_not_found": "这条请求没有可用的原文抓取。",
-    "gate3_error": "本地语义检测失败，请检查 Gate 3 服务。",
+    "gate3_error": "语义检测失败，请检查 Gate 3 服务。",
+    "invalid_detector_model": "请检查检测模型对应的上游与密钥。移除正在使用的模型前，请先在我的账号切换检测模型。",
     "invalid_rewrite": "语义改写未通过安全校验，网关已停止外发。",
     "semantic_entry_not_found": "这条语义规则或规则组已不存在。",
     "semantic_in_use": "该条目正在被上游路由或规则组使用。请先取消引用。",
@@ -93,11 +95,18 @@ class MainWindow(QMainWindow):
         mark_row.addWidget(self.wordmark, 1)
         sidebar.addLayout(mark_row)
         sidebar.addSpacing(32)
-        layout.addWidget(side)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(side)
+        self.side_scroll = scroll
+        layout.addWidget(scroll)
 
         main = QVBoxLayout()
         main.setSpacing(0)
         top = QWidget()
+        self.topbar = top
         top.setObjectName("topbar")
         topbar = QHBoxLayout(top)
         topbar.setContentsMargins(36, 11, 29, 11)
@@ -158,17 +167,20 @@ class MainWindow(QMainWindow):
         self.review_timer.timeout.connect(self.poll_reviews)
         self.review_timer.start()
         self.account = Account(self)
+        self.workbench = Workbench(self)
         self.pages = {}
         self.nav = {}
         self.navigation = QButtonGroup(self)
         for key, name, view in (
             ("overview", "网关总览", self.overview.view),
+            *self.workbench.views,
             ("routes", "上游路由", self.route_page.view),
             ("semantic", "语义规则", self.semantic_page.view),
             ("preview", "双向测试台", self.preview.view),
             ("scan", "仓库静态扫描", self.scanner.view),
             ("admin", "账号管理", self.admin.view),
             ("debug", "Debug 调试台", self.debug_page.view),
+            ("logs", "运行日志", self.workbench.logs),
             ("account", "我的账号", self.account.view),
         ):
             if key == "account":
@@ -177,7 +189,7 @@ class MainWindow(QMainWindow):
             self.navigation.addButton(item)
             sidebar.addWidget(item)
             self.nav[key] = item
-            self.pages[key] = PageViewport(view)
+            self.pages[key] = view if key == "agent" else PageViewport(view)
             self.stack.addWidget(self.pages[key])
         self.nav["overview"].setChecked(True)
         self.stack.setCurrentWidget(self.pages["overview"])
@@ -196,12 +208,13 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(stylesheet(self.dark, self.scale))
         width = self.wordmark.sizeHint().width() + self.mark.width() + 66
         self.sidebar.setFixedWidth(max(width, round(252 * (1 + (self.scale - 1) * 0.55))))
+        self.side_scroll.setFixedWidth(self.sidebar.width()+12)
         colour = "#261c43" if self.dark else "#ffffff"
         self.mark.setPixmap(icon("shield", colour, 26).pixmap(QSize(26, 26)))
         for item in self.nav.values():
             item.dark = self.dark
             item.text_size = round(16 * self.scale)
-            item.setMinimumHeight(round(52 * self.scale))
+            item.setMinimumHeight(round(43 * self.scale))
             item.update()
         self.update_window_tools()
 
@@ -318,12 +331,13 @@ class MainWindow(QMainWindow):
         elif not ready:
             self.debug_page.clear()
             self.preview.clear_result()
-            self.navigate("overview")
+            if self.current_page != "agent":
+                self.navigate("overview")
 
     def update_navigation(self):
         ready = self.gateway.state in READY and not self.signing_out
         for key, item in self.nav.items():
-            item.setEnabled(key == "overview" or self.can_manage or (key == "account" and ready))
+            item.setEnabled(key in ("overview", "agent") or self.can_manage or (key == "account" and ready))
         self.nav["admin"].setVisible(bool(self.identity and self.identity.get("is_admin")))
         self.login_label.setVisible(self.identity is None)
         self.login_label.setEnabled(ready)
@@ -334,7 +348,7 @@ class MainWindow(QMainWindow):
     def navigate(self, key):
         if key == "admin" and not (self.identity and self.identity.get("is_admin")):
             return
-        if key != "overview" and not self.can_manage:
+        if key not in ("overview", "agent") and not self.can_manage:
             self.nav[self.current_page].setChecked(True)
             if key == "account" and self.identity is None:
                 self.open_account()
@@ -342,8 +356,11 @@ class MainWindow(QMainWindow):
         if self.current_page == key:
             return
         self.current_page = key
+        self.side_scroll.setVisible(key != "agent")
+        self.topbar.setVisible(key != "agent")
         self.nav[key].setChecked(True)
         self.stack.show_page(self.pages[key])
+        self.workbench.enter(key)
         if key == "admin":
             self.admin.enter()
         elif key == "debug":
@@ -561,6 +578,7 @@ class MainWindow(QMainWindow):
         self.banner.hide()
         self.account.clear()
         self.admin.clear()
+        self.workbench.clear()
         self.scanner.clear()
         self.debug_page.clear()
         self.preview.clear_text()
@@ -581,6 +599,7 @@ class MainWindow(QMainWindow):
         if self.closing:
             return
         self.closing = True
+        self.workbench.clear()
         self.scanner.clear()
         self.gateway.timer.stop()
         self.centralWidget().setEnabled(False)

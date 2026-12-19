@@ -1,20 +1,23 @@
 """Keep profile state attached to a completion from ingress through audit."""
 
-from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import replace
 import re
-from threading import Lock
 from time import monotonic, time
 from uuid import uuid4
 
+from .adaptive import Adaptive, DetectionCache
 from .chat import ChatCompletions
 from .continuity import Continuity
 from .debug import DebugTraces, Trace
+from .demo_models import selected_gateway
 from .errors import GatewayError, invalid
 from .privacy import PrivacyContext, PrivacyEngine
 from .profiles import Profile, ProfileStore
 from .review import RequestReviews
+from .runtime import Runtime
+from .streaming import Stream
+from .storage.history import History
 from .storage.mappings import SessionMappings
 
 SESSION_ID = re.compile(r"[0-9a-f]{32}")
@@ -29,11 +32,11 @@ class GatewayService:
         self.detectors = detectors
         self.chat = ChatCompletions()
         self.continuity = Continuity()
+        self.detection_cache = DetectionCache()
         self.mappings = SessionMappings()
         self.debug = DebugTraces()
         self.reviews = RequestReviews()
-        # Different sessions usually proceed in parallel. Updates for one session stay ordered.
-        self._session_locks = tuple(Lock() for _ in range(64))
+        self.runtime = Runtime(profiles.root)
 
     def create_session(self, profile_id, body):
         if not isinstance(body, dict) or body.keys() != {"model"} or not isinstance(body["model"], str):
@@ -49,41 +52,53 @@ class GatewayService:
         return self.mappings.summaries(profile, db, session_id, limit, offset)
 
     def complete(self, body: dict, request_id: str | None = None, *,
-                 profile_id: str | None = None, session_id: str | None = None, disconnected=None, notices=None):
+                 profile_id: str | None = None, session_id: str | None = None, disconnected=None, notices=None,
+                 emit=None, client="Harness", file_edits=False):
         request_id = request_id or uuid4().hex
         profile = self.profiles.get(profile_id, active=True)
         if session_id is not None and not SESSION_ID.fullmatch(session_id):
             raise invalid("Invalid PrivacyGate session ID.")
-        lock = (self._session_locks[hash((profile.id, session_id)) % len(self._session_locks)]
-                if session_id else nullcontext())
-        with lock:
-            return self._complete(profile, body, request_id, session_id, disconnected, notices)
+        with self.runtime.job(profile.id, request_id, client, session_id, disconnected, admit=False) as job:
+            selected = selected_gateway(self, profile)
+            return selected._complete(profile, body, request_id, session_id, job, notices, emit, file_edits)
 
-    def _complete(self, profile: Profile, body, request_id, session_id, disconnected=None, notices=None):
-        started = monotonic()
+    def _complete(self, profile: Profile, body, request_id, session_id, job, notices, emit, file_edits):
+        disconnected = job
+        history = History(self.accounts, profile.id) if self.accounts else None
+        saving = history.options()["mode"] if history else "off"
+        fallback = None
+        stream = None
+        if notices is None:
+            notices = []
+        started = job.start
         db = self.profiles.db(profile.id)
         alias = None
         context = None
         action = "internal_error"
         mode = None
         capture = self.debug.begin(profile.id)
-        trace = Trace() if capture is not None else None
+        trace = Trace() if capture is not None or saving in ("masked", "full") else None
+        archive = {}
         try:
+            job.enter("detect")
+            if saving == "full":
+                archive["received"] = deepcopy(body)
             if trace:
                 trace.put("received", body)
             self.chat.validate(body)
             requested_alias = body["model"]
             alias = profile.resolve_alias(requested_alias)
             route = profile.route(alias)
+            job.meta.update(model=alias, stream=bool(emit), policy=route.on_sensitive)
             continuous = profile.gate3_failure == "continue" and route.on_sensitive == "redact"
-            fallback = None
+            adaptive = profile.gate3_failure == "adaptive" and route.on_sensitive == "redact" and route.gate2
             semantic = bool(route.gate3_policies)
             manual = semantic and profile.gate3_failure == "manual"
             review_trace = (trace or Trace()) if manual else trace
             if self.accounts is not None and route.api_key_env is not None:
                 raise GatewayError(503, "upstream_key_unavailable", "Set this route's key in the account manager.")
             key = self.accounts.upstream_key(profile.id, route) if self.accounts is not None else None
-            if not continuous and self.detectors is not None:
+            if not (continuous or adaptive) and self.detectors is not None:
                 self.detectors.ensure_gate2(route)
             if session_id is not None:
                 db.use_session(session_id, alias, profile.route_version(alias))
@@ -93,15 +108,23 @@ class GatewayService:
             def prepare(selected):
                 return PrivacyContext(self.privacy, selected, mapping.values() if mapping else None,
                                       mapping.types() if mapping else None, trace=review_trace,
-                                      rewrite_diagnostics=diagnostics)
+                                      rewrite_diagnostics=diagnostics, file_edits=file_edits)
 
             ignored_gate3 = False
-            if continuous:
-                forwarded, context, fallback = self.continuity.request(self, body, route, mapping, trace, disconnected)
+            if adaptive:
+                policy = Adaptive(self, job, route, (profile.route_version(alias), profile.config_version),
+                                  profile.detector_models)
+                context = prepare(policy.rules)
+                forwarded = self.chat.request(deepcopy(body), context, adaptive=policy)
+                trace = context.trace
+                fallback = policy.status()
+            elif continuous:
+                forwarded, context, fallback = self.continuity.request(
+                    self, body, route, mapping, trace, disconnected, file_edits=file_edits)
                 trace = context.trace
             else:
                 context = prepare(route)
-            if semantic and not continuous:
+            if semantic and not (continuous or adaptive):
                 try:
                     if self.detectors is not None:
                         try:
@@ -118,8 +141,9 @@ class GatewayService:
                         raise
                     if manual:
                         review_trace.put("review_source", body)
+                        job.enter("review")
                         decision = self.reviews.wait(profile.id, request_id, {
-                            "route": alias, "issue": error.code,
+                            "route": alias, "issue": error.code, "client": job.meta["client"],
                             "source": review_trace.stages.pop("review_source"),
                             "reason": diagnostics.get("result") if error.code == "invalid_rewrite" else None,
                             "findings": [hit for hit in review_trace.findings if hit["gate"] == "gate3"],
@@ -127,6 +151,8 @@ class GatewayService:
                         if decision == "edit":
                             raise GatewayError(422, "review_edit_requested",
                                                "Edit the blocked message in your harness and resend.") from None
+                    if manual:
+                        job.enter("detect")
                     ignored_gate3 = True
                     gate3_hits = context.counts["gate3"]
                     if review_trace:
@@ -134,28 +160,61 @@ class GatewayService:
                     context = prepare(replace(route, gate3_policies=(), semantic_refs=()))
                     context.counts["gate3"] = gate3_hits
                     forwarded = self.chat.request(body, context)
-            elif not continuous:
+            elif not (continuous or adaptive):
                 forwarded = self.chat.request(body, context)
             if mapping is not None:
                 mapping.save(context.restore_values, context.entity_types)
+            if saving in ("masked", "full"):
+                archive["forwarded"] = forwarded
             if trace:
                 trace.put("forwarded", forwarded)
-            if disconnected is not None and disconnected.is_set():
-                raise GatewayError(408, "review_expired", "The harness disconnected before forwarding.")
+            job.check()
+            job.meta["hits"] = dict(context.counts)
+            job.enter("upstream")
+            if ignored_gate3:
+                notices.append("l2")
+            elif fallback:
+                notices.append(fallback)
             upstream_options = {"managed_key": key}
             if trace:
                 upstream_options["observe"] = lambda response: trace.put("upstream_reply", response)
+            if emit:
+                stream = Stream(emit, job, requested_alias, context,
+                                forwarded.get("stream_options", {}).get("include_usage", False))
+                upstream_options["stream"] = stream
             response = self.upstream.complete(route, forwarded, **upstream_options)
+            if saving in ("masked", "full"):
+                archive["upstream_reply"] = deepcopy(response)
+            job.check()
+            usage = response.get("usage")
+            if isinstance(usage, dict):
+                job.meta["usage"] = {k: v for k, v in usage.items() if type(v) is int and k in
+                                     ("prompt_tokens", "completion_tokens", "total_tokens")}
+            if "ttft" in job.meta and job.meta.get("usage", {}).get("completion_tokens"):
+                duration = monotonic() - job.since - job.meta["ttft"]/1000
+                if duration > .001:
+                    job.meta["tps"] = round((usage["completion_tokens"] - 1) / duration, 1)
+            choices = response.get("choices")
+            if isinstance(choices, list) and any(
+                    isinstance(c, dict) and isinstance(c.get("message"), dict) and c["message"].get("tool_calls")
+                    for c in choices):
+                job.enter("detect")
+            else:
+                job.enter("restore")
             if continuous:
                 result, context, inbound = self.continuity.response(self.chat, response, requested_alias, context)
                 trace = context.trace
                 if trace and inbound:
                     trace.put("response_fallback", inbound)
-                if notices is not None:
-                    notices.extend(item for item in (fallback, inbound) if item)
+                if inbound:
+                    notices.append(inbound)
                 fallback = fallback or inbound
             else:
                 result = self.chat.response(response, requested_alias, context)
+            if saving == "full":
+                archive["returned"] = result
+            if stream:
+                stream.finish(result, notices)
             if trace:
                 trace.put("returned", result)
             action = "completed_gate3_ignored" if ignored_gate3 else "completed"
@@ -174,8 +233,18 @@ class GatewayService:
                          "entity_type": entity, "restorable": token in context.restore_values}
                         for token, entity in trace.tokens.items()
                     ])
-                self.debug.save(profile.id, request_id, capture, trace, action=action, hits=hits,
-                                mapping_mode=mode, session_id=session_id)
+                if capture is not None:
+                    self.debug.save(profile.id, request_id, capture, trace, action=action, hits=hits,
+                                    mapping_mode=mode, session_id=session_id)
+            job.leave()
+            job.action = action
+            job.meta["hits"] = hits
+            if context:
+                job.meta["entities"] = dict(context.entities)
+            for name, ms in job.gates.copy().items():
+                self.runtime.log(profile.id, name, f"{hits.get(name, 0)} hits / {ms:.1f} ms", request_id)
+            if history and saving != "off":
+                history.record(job, saving, trace, fallback, archive)
             db.add_event({
                 "request_id": request_id, "created_at": int(time()), "model": alias, "action": action,
                 "hits": hits, "elapsed_ms": round((monotonic() - started) * 1000),

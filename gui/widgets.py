@@ -7,26 +7,32 @@ import re
 from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit,
+    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit,
     QPushButton, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from MiniAgent.miniagent.choice import ChoiceBox
 from .motion import draw_icon
 
 
 LEVELS = {
     1: ("L1  规则", "识别邮箱、凭证等格式明确的内容。"),
-    2: ("L2  规则 + 实体", "在规则基础上，用本地 UIE 补充识别人名、地址等实体。"),
-    3: ("L3  规则 + 实体 + 语义", "本地模型先分析语义，随后由规则和 UIE 定位精确片段，再按语义策略处理。"),
+    2: ("L2  规则 + 实体", "在规则基础上，用实体模型补充识别人名、地址等实体。"),
+    3: ("L3  规则 + 实体 + 语义", "语义模型先分析文本，随后由规则和实体模型 定位精确片段，再按语义策略处理。"),
 }
 MODES = {"redact": "出站脱敏 · 正文回填", "block": "出站命中即阻断"}
 ACTIONS = {
     "completed": "已完成", "privacy_blocked": "隐私阻断", "unsafe_content": "字段不安全",
     "detector_unavailable": "检测器不可用", "upstream_error": "上游错误",
     "upstream_timeout": "上游超时", "invalid_request": "请求无效",
-    "invalid_rewrite": "语义改写校验失败", "gate3_error": "本地语义模型错误",
-    "invalid_analysis": "千问分析结果无效",
-    "gate3_unavailable": "本地千问未就绪",
+    "invalid_rewrite": "语义改写校验失败", "gate3_error": "语义模型错误",
+    "invalid_analysis": "语义分析结果无效",
+    "gate3_unavailable": "语义模型未就绪",
+    "completed_fallback_history_l1": "部分上下文仅用 L1",
+    "memory_pressure": "可用内存不足", "input_size": "输入较长", "history_size": "历史较长",
+    "time_budget": "检测时间预算已用尽", "gate2_low_memory": "内存不足，暂不加载 UIE",
+    "gate3_low_memory": "内存不足，暂不加载千问", "gate2_cooldown": "UIE 冷却中",
+    "gate3_cooldown": "千问冷却中",
     "completed_fallback_l2": "已降至 L2 发送",
     "completed_fallback_l1": "已降至 L1 发送",
     "completed_fallback_partial": "部分字段未脱敏发送",
@@ -56,6 +62,13 @@ def button(value, action, role="secondary"):
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
     widget.clicked.connect(action)
     return widget
+
+
+def row(layout, *widgets):
+    line = QHBoxLayout()
+    for widget in widgets:
+        line.addWidget(widget)
+    layout.addLayout(line)
 
 
 def card(title=None, *, role="card"):
@@ -94,7 +107,7 @@ class PageViewport(QScrollArea):
         body = QHBoxLayout(wrapper)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
-        content.setMaximumWidth(1760)
+        content.setMaximumWidth(2640)
         body.addStretch()
         body.addWidget(content, 1)
         body.addStretch()
@@ -103,13 +116,13 @@ class PageViewport(QScrollArea):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         width = self.viewport().width()
-        gutter = 24 if width < 900 else 44 if width < 1380 else 56
+        gutter = 14 if width < 800 else 24 if width < 1000 else 44 if width < 1380 else 56
         spacious = self.viewport().height() >= 1040
         self.content.layout().setContentsMargins(gutter, 40 if spacious else 28, gutter, 38)
         self.content.layout().setSpacing(27 if spacious else 22)
 
 
-class SelectBox(QComboBox):
+class SelectBox(ChoiceBox):
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
@@ -273,13 +286,18 @@ def stylesheet(dark=False, scale=1.0):
                                                               border-color: {stroke}; font-weight: normal; }}
         QPushButton#heroSecondary:disabled {{ color: #ded4ff; background: rgba(255,255,255,0.06);
                                               border-color: rgba(255,255,255,0.21); }}
-        QLineEdit, QPlainTextEdit, QComboBox, QSpinBox {{ background: {surface}; border: 1px solid {stroke};
+        QLineEdit, QPlainTextEdit, QTextBrowser, QComboBox, QSpinBox {{ background: {surface}; border: 1px solid {stroke};
                                                        border-radius: 10px; padding: 9px 12px;
                                                        selection-background-color: {accent};
                                                        selection-color: {accent_text}; }}
         QLineEdit, QComboBox, QSpinBox {{ min-height: 25px; }}
-        QComboBox::drop-down {{ border: none; width: 28px; }}
-        QComboBox::down-arrow {{ width: 0px; height: 0px; }}
+        SelectBox:hover {{ border-color: {accent}; background: {hover}; }}
+        QListView#choiceList {{ background:{surface}; color:{text}; border:1px solid {stroke}; }}
+        QListView#choiceList::item {{padding:8px 12px;}}
+        QListView#choiceList::item:selected {{background:{selected}; color:{accent};}}
+        QListView#choiceList::item:hover {{background:{hover}; color:{text};}}
+        SelectBox::drop-down {{ border: none; width: 28px; }}
+        SelectBox::down-arrow {{ width: 0px; height: 0px; }}
         QPlainTextEdit[readOnly="true"] {{ background: {tint}; }}
         QComboBox QAbstractItemView {{ background: {theme_menu}; selection-background-color: {selected};
                                        selection-color: {text}; }}

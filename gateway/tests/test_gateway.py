@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 import httpx
 
 from gateway.api import create_app
+from gateway.chat import PRIVACY_INSTRUCTION
 from gateway.config import Route, Settings
 from gateway.privacy import PrivacyContext, Span, TOKEN
 
@@ -91,6 +92,57 @@ class GatewayTests(unittest.TestCase):
         return self.client.post("/v1/chat/completions", json={
             "model": "protected", "messages": messages, **options,
         })
+
+    def test_privacy_instruction_is_always_added_after_detection(self):
+        for first in (None, {"role": "system", "content": "Respond briefly."},
+                      {"role": "developer", "content": [{"type": "text", "text": "Keep it simple."}]}):
+            messages = [first] if first else []
+            messages.append({"role": "user", "content": "hello"})
+            self.post(messages).raise_for_status()
+            sent = self.captured[-1]["messages"]
+            self.assertEqual(sent[-1], messages[-1])
+            self.assertEqual(len(sent), 2)
+            self.assertIn(PRIVACY_INSTRUCTION, str(sent[0]["content"]))
+            self.assertNotIn(PRIVACY_INSTRUCTION, str(self.steps))
+
+    def test_file_text_restored_then_masked_again_in_history(self):
+        phone = "12200009999"
+        user = {"role": "user", "content": "我的电话号码是" + phone + ".帮我显示在界面上"}
+        headers = {"X-PrivacyGate-File-Edits": "1"}
+
+        def reply(body):
+            token = TOKEN.search(body["messages"][-1]["content"])[0]
+            args = {"path": "demo.html", "old": "contact", "new": "<p>" + token + "</p>"}
+            response = completion(None, tool_arguments=json.dumps(args).replace("[", r"\u005b"))
+            response["choices"][0]["message"]["tool_calls"][0]["function"]["name"] = "replace_text"
+            return response
+
+        self.reply = reply
+        def send(messages):
+            return self.client.post("/v1/chat/completions", headers=headers,
+                                    json={"model": "rules-only", "messages": messages})
+        result = send([user]).raise_for_status()
+        message = result.json()["choices"][0]["message"]
+        self.assertIn(phone, message["tool_calls"][0]["function"]["arguments"])
+        self.reply = lambda _: completion()
+        send([user, message, {"role": "tool", "tool_call_id": "call_read", "content": "ok"}]).raise_for_status()
+        self.assertNotIn(phone, str(self.captured))
+        self.assertRegex(self.captured[-1]["messages"][-2]["tool_calls"][0]["function"]["arguments"], TOKEN)
+
+    def test_file_substitution_rejects_unknown_markers_paths_and_commands(self):
+        for name, args in (("write_file", {"path": "x", "content": "[PG_deadbeef0000_1]"}),
+                           ("write_file", {"path": "{token}", "content": "x"}),
+                           ("shell", {"command": "echo {token}"})):
+            def reply(body):
+                token = TOKEN.search(body["messages"][-1]["content"])[0]
+                response = completion(None, tool_arguments=json.dumps(args).replace("{token}", token))
+                response["choices"][0]["message"]["tool_calls"][0]["function"]["name"] = name
+                return response
+            self.reply = reply
+            result = self.client.post("/v1/chat/completions", headers={"X-PrivacyGate-File-Edits": "1"},
+                                      json={"model": "rules-only", "messages": [
+                                          {"role": "user", "content": "demo@example.com"}]})
+            self.assertEqual(result.json()["error"]["code"], "unsafe_content")
 
     def test_tool_result_and_response_round_trip(self):
         def reply(body):
@@ -182,7 +234,7 @@ class GatewayTests(unittest.TestCase):
         self.detect_masked_label = True
         result = self.post([{"role": "user", "content": "邮箱 fixture@example.com。"}])
         self.assertEqual(result.status_code, 200, result.text)
-        self.assertRegex(self.captured[0]["messages"][0]["content"], TOKEN)
+        self.assertRegex(self.captured[0]["messages"][-1]["content"], TOKEN)
 
     def test_tool_call_response_preserves_arguments_or_blocks(self):
         messages = [{"role": "user", "content": "Read the record."}]
@@ -228,19 +280,19 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         history = self.captured[-1]["messages"]
         self.assertNotIn(value, history[-1]["content"])
-        self.assertEqual(TOKEN.search(history[0]["content"])[0], TOKEN.search(history[-1]["content"])[0])
+        self.assertEqual(TOKEN.search(history[-2]["content"])[0], TOKEN.search(history[-1]["content"])[0])
 
     def test_credential_placeholder_is_not_restored(self):
         credential = "ExampleSecret4376"
-        self.reply = lambda body: completion(TOKEN.search(body["messages"][0]["content"])[0])
+        self.reply = lambda body: completion(TOKEN.search(body["messages"][-1]["content"])[0])
         result = self.post([{"role": "user", "content": f'password = "{credential}"'}])
         self.assertEqual(result.status_code, 200, result.text)
-        self.assertNotIn(credential, self.captured[0]["messages"][0]["content"])
+        self.assertNotIn(credential, self.captured[0]["messages"][-1]["content"])
         self.assertNotIn(credential, result.text)
 
     def test_api_rejects_unsupported_payloads_before_upstream(self):
         self.assertEqual(self.client.get("/v1/models").json()["data"][0]["id"], "protected")
-        result = self.post([{"role": "user", "content": "hello"}], stream=True)
+        result = self.post([{"role": "user", "content": "hello"}], stream=True, n=2)
         self.assertEqual(result.status_code, 400)
         result = self.post([{"role": "user", "content": [{"type": "image_url", "image_url": {}}]}])
         self.assertEqual(result.status_code, 400)
@@ -251,7 +303,7 @@ class GatewayTests(unittest.TestCase):
         message = [{"role": "user", "content": "张三，邮箱 fixture@example.com。"}]
         result = self.post(message, model="rules-only")
         self.assertEqual(result.status_code, 200, result.text)
-        sent = self.captured[-1]["messages"][0]["content"]
+        sent = self.captured[-1]["messages"][-1]["content"]
         self.assertIn("张三", sent)
         self.assertNotIn("fixture@example.com", sent)
         self.assertEqual(self.detector_calls, 0)
@@ -261,7 +313,7 @@ class GatewayTests(unittest.TestCase):
         self.drop_placeholder = True  # If Gate 3 ran, the request would now fail.
         result = self.post(message, model="rules-and-ner")
         self.assertEqual(result.status_code, 200, result.text)
-        self.assertNotIn("张三", self.captured[-1]["messages"][0]["content"])
+        self.assertNotIn("张三", self.captured[-1]["messages"][-1]["content"])
 
     def test_gate3_requires_gate2(self):
         with self.assertRaisesRegex(ValueError, "Gate 3 requires Gate 2"):

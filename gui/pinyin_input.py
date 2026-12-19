@@ -60,6 +60,8 @@ class PinyinInput(QObject):
         if not isinstance(target, (QLineEdit, QPlainTextEdit, QTextEdit)) or target.isReadOnly():
             return False
 
+        if target.property("literalCommands") and target.toPlainText().startswith("/") and not self.pending:
+            return False
         key = event.key()
         mods = event.modifiers()
         other_modifiers = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.MetaModifier

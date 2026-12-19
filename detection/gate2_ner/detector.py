@@ -5,9 +5,9 @@ from typing import Mapping, Sequence
 from .entities import PROMPT_TYPES, classify
 from .models import EntityModel, Finding
 
-_WINDOW_CHARS = 384
+_WINDOW_CHARS = 256
 _OVERLAP_CHARS = 96
-_BATCH_WINDOWS = 32
+_BATCH_WINDOWS = 1
 
 
 class NERDetector:

@@ -40,5 +40,5 @@ exec "$server" \
     --host 127.0.0.1 --port "${GATE3_PORT:-8080}" \
     --ctx-size "${GATE3_CONTEXT:-8192}" --parallel 1 \
     --threads 8 --threads-batch 8 \
-    --batch-size 256 --ubatch-size 128 --gpu-layers "${GATE3_GPU_LAYERS:-99}" \
+    --batch-size "${GATE3_BATCH:-64}" --ubatch-size "${GATE3_UBATCH:-32}" --gpu-layers "${GATE3_GPU_LAYERS:-99}" \
     --no-context-shift --no-cache-prompt --cache-ram 0 "$webui" --offline

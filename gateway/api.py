@@ -2,6 +2,8 @@
 
 import asyncio
 from contextlib import asynccontextmanager, ExitStack, suppress
+from functools import partial
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
@@ -17,7 +19,8 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from .accounts import Accounts, forbidden
-from .config import Settings
+from .config import Settings, available_detectors
+from .demo_models import selected_gateway
 from .detectors import DetectorRuntime
 from .errors import invalid
 from .http_json import install_errors, read_json
@@ -27,7 +30,10 @@ from .preview import PrivacyPreview
 from .profiles import ProfileStore
 from .semantic import update_library
 from .providers import ChatUpstream
+from .runtime import MAXIMUM
 from .service import GatewayService
+from .storage.history import History
+from .streaming import stream_response
 from .storage.mappings import SessionMappings
 from .storage.persistence import LIMIT, Persistence
 
@@ -55,15 +61,31 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             if runtime:
                 stack.callback(runtime.close)
             app.state.gateway = GatewayService(profiles, privacy, ChatUpstream(client), accounts, runtime)
+            stack.callback(app.state.gateway.runtime.file.close)
+            stack.callback(app.state.gateway.runtime.log, None, "gateway", "stopped")
+            # Waiting completions must not exhaust the framework pool used by
+            # management, authentication and human review.
+            capacity = MAXIMUM["detect"] + MAXIMUM["upstream"] + MAXIMUM["queue"] + 16
+            app.state.workers = stack.enter_context(ThreadPoolExecutor(max_workers=capacity))
             app.state.routes = ManagedRoutes(accounts) if accounts else None
             app.state.preview = PrivacyPreview()
             app.state.persistence = Persistence(accounts) if accounts else None
 
+            def expire_history():
+                if accounts:
+                    for profile in profiles.list():
+                        History(accounts, profile.id).prune()
+
             async def expire_debug_data():
+                ticks = 0
                 while True:
                     await asyncio.sleep(15)
                     app.state.gateway.debug.prune()
                     app.state.preview.prune()
+                    if ticks % 240 == 0:
+                        with suppress(sqlite3.Error, OSError):
+                            await run_in_threadpool(expire_history)
+                    ticks += 1
 
             cleaner = asyncio.create_task(expire_debug_data())
             try:
@@ -100,7 +122,10 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         })
 
     def profile_info(profile, *, details=False):
-        return {**profile.info(details=details), "effective_mapping_mode": SessionMappings.mode(profile)}
+        info = {**profile.info(details=details), "effective_mapping_mode": SessionMappings.mode(profile)}
+        if details:
+            info["available_detectors"] = list(available_detectors(profile.routes))
+        return info
 
     def owner(request: Request, selected=None):
         return request.state.identity["profile_id"] if authenticated else selected
@@ -133,6 +158,15 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         disconnected = Event()
         notices = []
 
+        source = "Harness " + request.state.identity["id"][:8] if authenticated else "Harness"
+        options = dict(profile_id=owner(request, profile_id), session_id=request.headers.get("x-privacygate-session"),
+                       disconnected=disconnected, notices=notices, client=source,
+                       file_edits=request.headers.get("x-privacygate-file-edits") == "1")
+        gateway = request.app.state.gateway
+        if isinstance(body, dict) and body.get("stream") is True:
+            return await stream_response(request, lambda emit: gateway.complete(
+                body, request.state.request_id, emit=emit, **options), disconnected, notices)
+
         async def watch_connection():
             while (await request.receive())["type"] != "http.disconnect":
                 pass
@@ -140,11 +174,8 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
 
         watcher = asyncio.create_task(watch_connection())
         try:
-            result, mapping_mode = await run_in_threadpool(
-                request.app.state.gateway.complete, body, request.state.request_id,
-                profile_id=owner(request, profile_id), session_id=request.headers.get("x-privacygate-session"),
-                disconnected=disconnected, notices=notices,
-            )
+            result, mapping_mode = await asyncio.get_running_loop().run_in_executor(
+                request.app.state.workers, partial(gateway.complete, body, request.state.request_id, **options))
         finally:
             watcher.cancel()
             with suppress(asyncio.CancelledError):
@@ -232,6 +263,57 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
                             background=BackgroundTask(temp.cleanup))
 
     if authenticated:
+        def history(request):
+            return History(request.app.state.gateway.accounts, owner(request))
+
+        @app.get("/account/runtime")
+        def monitor(request: Request):
+            return request.app.state.gateway.runtime.snapshot(owner(request))
+
+        @app.put("/account/runtime")
+        async def configure(request: Request):
+            if not request.state.identity["is_admin"]:
+                raise forbidden()
+            await run_in_threadpool(request.app.state.gateway.runtime.configure, await read_json(request))
+            return {"ok": True}
+
+        @app.delete("/account/runtime/{key}")
+        def cancel(key: str, request: Request):
+            request.app.state.gateway.runtime.cancel(owner(request), key)
+            return {"ok": True}
+
+        @app.get("/account/history")
+        def preferences(request: Request):
+            return history(request).options()
+
+        @app.put("/account/history")
+        async def set_preferences(request: Request):
+            store = history(request)
+            data = await run_in_threadpool(store.options, await read_json(request))
+            await run_in_threadpool(store.prune)
+            return data
+
+        @app.post("/account/history/remove")
+        async def delete_selected(request: Request):
+            keys = await read_json(request, 16384)
+            if not isinstance(keys, list) or not 1 <= len(keys) <= 200 or not all(isinstance(k, str) for k in keys):
+                raise invalid("Select up to 200 tasks.")
+            await run_in_threadpool(history(request).delete_tasks, keys)
+            return {"ok": True}
+
+        @app.get("/account/history/{kind}")
+        def recent(kind: str, request: Request, offset: Offset = 0):
+            return {"items": history(request).rows(kind, offset)}
+
+        @app.get("/account/history/{kind}/{key}")
+        def item(kind: str, key: str, request: Request):
+            return JSONResponse(history(request).read(kind, key), headers={"Cache-Control": "no-store"})
+
+        @app.delete("/account/history/{kind}/{key}")
+        def forget(kind: str, key: str, request: Request):
+            history(request).delete(kind, key)
+            return {"ok": True}
+
         @app.post("/auth/register", status_code=201)
         async def register(request: Request):
             body = await read_json(request, 4096)
@@ -241,12 +323,14 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         async def login(request: Request):
             body = await read_json(request, 4096)
             result = await run_in_threadpool(request.app.state.gateway.accounts.login, body)
+            request.app.state.gateway.runtime.log(result["profile_id"], "account", "login")
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
         @app.post("/auth/logout")
         def logout(request: Request):
             identity = request.state.identity
             request.app.state.gateway.accounts.revoke(identity["username"], identity["id"], "management")
+            request.app.state.gateway.runtime.log(owner(request), "account", "logout")
             request.app.state.preview.clear(identity["id"])
             return {"ok": True}
 
@@ -327,7 +411,16 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             if operation is None:
                 raise invalid("Unknown preview direction.")
             body = await read_json(request, 65536)
-            result = await run_in_threadpool(operation, request.app.state.gateway, request.state.identity, body)
+
+            def run_preview():
+                gateway = request.app.state.gateway
+                with gateway.runtime.job(owner(request), uuid4().hex, "Preview") as job:
+                    data = operation(gateway, request.state.identity, body)
+                    job.meta["hits"] = data.get("hits", {})
+                    job.action = data.get("action", "completed")
+                    return data
+
+            result = await asyncio.get_running_loop().run_in_executor(request.app.state.workers, run_preview)
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
         @app.get("/account/routes")
@@ -358,7 +451,9 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         @app.put("/account/routes/{alias:path}")
         async def save_route(alias: str, request: Request):
             body = await read_json(request)
-            return await run_in_threadpool(request.app.state.routes.update, owner(request), alias, body)
+            result = await run_in_threadpool(request.app.state.routes.update, owner(request), alias, body)
+            request.app.state.gateway.runtime.log(owner(request), "routes", "route_updated")
+            return result
 
         @app.delete("/account/routes/{alias:path}")
         def remove_route(alias: str, request: Request):
@@ -370,14 +465,19 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             return await run_in_threadpool(request.app.state.routes.activate, owner(request), body)
 
         @app.post("/account/warmup")
-        def warmup(request: Request):
+        async def warmup(request: Request):
             gateway = request.app.state.gateway
             profile = gateway.profiles.get(owner(request), active=True)
             alias = profile.resolve_alias("default")
             route = profile.route(alias)
+            gateway = selected_gateway(gateway, profile)
             if gateway.detectors is not None:
-                gateway.detectors.ensure(route)
-            return {"alias": alias, "auto_detectors": gateway.detectors is not None}
+                def ensure():
+                    with gateway.runtime.job(owner(request), uuid4().hex, "Warmup"):
+                        gateway.detectors.ensure(route)
+                await asyncio.get_running_loop().run_in_executor(request.app.state.workers, ensure)
+            return {"alias": alias, "auto_detectors": gateway.detectors is not None,
+                    "detector_models": profile.detector_models}
 
         @app.get("/account/tokens")
         def tokens(request: Request):

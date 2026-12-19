@@ -71,6 +71,13 @@ class ProfileDB:
             elif version != 3:
                 raise ValueError("Unsupported profile database version")
 
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS history_options (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS history (kind TEXT, id TEXT, at REAL, summary TEXT, payload BLOB,
+                                                    PRIMARY KEY(kind,id));
+                CREATE INDEX IF NOT EXISTS history_time ON history(at);
+            """)
+
     def put_upstream_key(self, key, ciphertext):
         with self.connect() as db:
             db.execute("INSERT INTO upstream_keys VALUES (?, ?)", (key, ciphertext))

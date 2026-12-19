@@ -1,6 +1,8 @@
 """Local two-way privacy preview and live request/database inspection."""
 
 import json
+from math import ceil
+from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase
@@ -36,7 +38,7 @@ class Preview:
         self.semantic_refs = []
         self.policy_generation = 0
         self.steps = []
-        self.view, layout = page("双向脱敏测试台", "独立选择检测强度和处理方式。本地测试使用你填写的模拟回复。")
+        self.view, layout = page("双向脱敏测试台", "独立选择检测强度和处理方式。检测模型沿用账号设置，入站测试使用你填写的模拟回复。")
         options, box = card()
         row = QHBoxLayout()
         row.addWidget(label("测试策略", "sectionTitle"))
@@ -92,11 +94,11 @@ class Preview:
         compare.addWidget(left, 1)
         compare.addWidget(right, 1)
         layout.addLayout(compare, 3)
-        self.rewrite_card, box = card("千问语义改写")
+        self.rewrite_card, box = card("语义改写")
         self.rewrite_status = label("", "muted", wrap=True)
         box.addWidget(self.rewrite_status)
         self.rewrite_candidate = editor("没有可展示的候选稿", readonly=True, height=110)
-        self.rewrite_candidate.setAccessibleName("千问改写候选稿")
+        self.rewrite_candidate.setAccessibleName("语义改写候选稿")
         box.addWidget(self.rewrite_candidate)
         layout.addWidget(self.rewrite_card)
         report, box = card("本次检测命中")
@@ -189,8 +191,8 @@ class Preview:
         layout.addWidget(tabs)
         phases = {"detect": "正文初检", "metadata": "请求元数据",
                   "mask_findings": "清理语义发现", "recheck": "改写后复查"}
-        names = {"gate1": "L1 规则", "gate2": "L2 实体", "gate3_analysis": "L3 千问分析",
-                 "gate3_rewrite": "L3 千问改写"}
+        names = {"gate1": "L1 规则", "gate2": "L2 实体", "gate3_analysis": "L3 语义分析",
+                 "gate3_rewrite": "L3 语义改写"}
         for index, step in enumerate(self.steps, 1):
             title = names[step["stage"]]
             if "phase" in step:
@@ -228,7 +230,7 @@ class Preview:
                 return
         self.clear_result()
         self.run_send.setEnabled(False)
-        self.summary.setText("正在运行本地检测…")
+        self.summary.setText("正在运行隐私检测…")
         generation = self.policy_generation
 
         def result(payload):
@@ -257,11 +259,11 @@ class Preview:
                 reason = {
                     "passed": "校验通过",
                     "empty": "校验失败 · 改写稿为空或只有空白字符",
-                    "unchanged": "校验失败 · 改写稿与送给千问的文本完全相同",
+                    "unchanged": "校验失败 · 改写稿与送给语义模型的文本完全相同",
                     "placeholders_changed": "校验失败 · 占位符内容或出现次数发生变化",
                     "sensitive_content": "校验失败 · 改写稿仍命中敏感内容",
                     "recheck_error": "校验中断 · L1 或 L2 复查出错",
-                    "model_error": "改写失败 · 本地模型调用失败或返回格式无效",
+                    "model_error": "改写失败 · 模型调用失败或返回格式无效",
                 }[outcome]
                 if outcome == "sensitive_content":
                     hits = rewrite["hits"]
@@ -276,7 +278,7 @@ class Preview:
 
         def done():
             self.run_send.setEnabled(True)
-            if self.summary.text() == "正在运行本地检测…":
+            if self.summary.text() == "正在运行隐私检测…":
                 self.summary.setText("等待检测")
 
         body = {"text": text, "level": level, "mode": self.mode.currentData(),
@@ -301,7 +303,8 @@ class Preview:
 
 class ReviewDialog(QDialog):
     def __init__(self, app, review):
-        super().__init__(app)
+        popup = app.workbench.agent.popup
+        super().__init__(popup if popup.isActiveWindow() else app)
         self.app = app
         self.request_id = review["request_id"]
         self.setWindowTitle("Gate 3 人工确认")
@@ -315,35 +318,63 @@ class ReviewDialog(QDialog):
         reason = reasons.get(review.get("reason"))
         if reason:
             layout.addWidget(label(reason, "error"))
-        self.remaining = review.get("remaining_seconds", 60)
+        self.source = f"{review.get('client', 'Harness')} · 请求 {self.request_id[:10]}"
+        self.deadline = monotonic() + review.get("remaining_seconds", 60)
         self.countdown = label("", "muted")
         layout.addWidget(self.countdown)
         self.timer = QTimer(self, interval=1000)
         self.timer.timeout.connect(self.tick)
-        self.tick()
         self.timer.start()
         tabs = QTabWidget()
+        try:
+            messages = json.loads(review["source"])["messages"]
+            prompt = next(m["content"] for m in reversed(messages) if m["role"] == "user")
+        except (ValueError, KeyError, TypeError, StopIteration):
+            prompt = None
+        if isinstance(prompt, str):
+            field = editor(readonly=True)
+            field.setPlainText(prompt)
+            tabs.addTab(field, "本轮输入")
         for title, value in (
-            ("原始请求", review["source"]),
-            ("千问判断", "\n\n".join(hit["value"] for hit in review["findings"]) or "没有可显示的语义命中。"),
+            ("完整请求", review["source"]),
+            ("语义模型判断", "\n\n".join(hit["value"] for hit in review["findings"]) or "没有可显示的语义命中。"),
         ):
             field = editor(readonly=True)
             field.setPlainText(value)
             tabs.addTab(field, title)
         layout.addWidget(tabs, 1)
-        layout.addWidget(label("仅本次跳过 L3 会重新执行 L1/L2，语义信息可能外发。关闭窗口或停止请求后，请回客户端修改并重发。", "muted", wrap=True))
+        layout.addWidget(label("当前请求尚未发送。跳过 L3 后仍会执行规则和实体检测，但对话历史和工具结果中的语义隐私可能原样发送。关闭或按 Esc 将停止请求。", "muted", wrap=True))
         actions = QHBoxLayout()
         layout.addLayout(actions)
-        ignore = button("仅本次跳过 L3 并发送", lambda: self.decide("ignore_gate3"))
-        ignore.setAutoDefault(False)
-        actions.addWidget(ignore)
-        edit = button("停止请求，返回修改", self.reject, "primary")
-        edit.setDefault(True)
-        actions.addWidget(edit)
+        self.skip = button("仅本次跳过 L3…", lambda: self.confirming(True))
+        self.edit = button("停止请求，返回修改", self.reject, "primary")
+        self.cancel = button("返回检查", lambda: self.confirming(False))
+        self.send = button("确认风险并发送本次请求", lambda: self.decide("ignore_gate3"))
+        for control in (self.skip, self.edit, self.cancel, self.send):
+            actions.addWidget(control)
+            control.setAutoDefault(False)
+        self.confirming(False)
+        self.tick()
+
+    def confirming(self, active):
+        # Keep both the countdown and the original input visible during consent.
+        self.skip.setVisible(not active)
+        self.edit.setVisible(not active)
+        self.cancel.setVisible(active)
+        self.send.setVisible(active)
+        safe = self.cancel if active else self.edit
+        safe.setDefault(True)
+        safe.setFocus()
 
     def tick(self):
-        self.countdown.setText(f"剩余 {self.remaining} 秒 · 超时自动阻断")
-        self.remaining = max(0, self.remaining - 1)
+        remaining = max(0, ceil(self.deadline - monotonic()))
+        self.countdown.setText(f"{self.source}     剩余 {remaining} 秒 · 超时自动阻断")
+        if not remaining and self.isEnabled():
+            self.done(0)
+
+    def done(self, result):
+        self.timer.stop()
+        super().done(result)
 
     def reject(self):
         self.decide("edit")
@@ -351,10 +382,9 @@ class ReviewDialog(QDialog):
     def decide(self, decision):
         if not self.isEnabled():
             return
-        if decision == "ignore_gate3" and QMessageBox.question(
-            self, "确认跳过 L3", "语义隐私线索可能会发给外部模型。继续发送？",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-        ) != QMessageBox.StandardButton.Yes:
+        if decision == "ignore_gate3" and not self.send.isVisible():
+            return
+        if self.app.review_dialog is not self or monotonic() >= self.deadline:
             return
         self.setEnabled(False)
         self.app.request("POST", f"/account/reviews/{self.request_id}", body={"decision": decision},

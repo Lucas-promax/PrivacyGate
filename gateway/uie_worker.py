@@ -17,6 +17,8 @@ from .http_json import install_errors, read_json
 def create_worker(device: str, model: str):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        from paddlenlp.utils.log import logger
+        logger.set_level("WARNING")
         app.state.detector = NERDetector(UIEModel(device=device, model=model))
         yield
 

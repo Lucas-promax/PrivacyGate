@@ -8,6 +8,7 @@ from detection.gate3_llm.openai_compat import completion_observer
 
 from .config import Route
 from .debug import Trace
+from .demo_models import selected_gateway
 from .errors import GatewayError, invalid
 from .privacy import PrivacyContext, detector_steps
 
@@ -55,6 +56,7 @@ class PrivacyPreview:
             route = profile.route(profile.resolve_alias(body["model"]))
         else:
             raise invalid("Supply test text and a valid preview policy.")
+        gateway = selected_gateway(gateway, profile)
         if gateway.detectors:
             gateway.detectors.ensure(route)
         trace = Trace()
@@ -67,7 +69,7 @@ class PrivacyPreview:
         try:
             sent = gateway.chat.request({"model": "local-preview", "messages": [
                 {"role": "user", "content": text},
-            ]}, context)["messages"][0]["content"]
+            ]}, context)["messages"][-1]["content"]
         except GatewayError as error:
             if error.status not in (422, 503):
                 raise

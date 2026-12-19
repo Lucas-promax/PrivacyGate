@@ -1,0 +1,105 @@
+"""Host integration only. MiniAgent owns its settings, history and model requests."""
+from PySide6.QtWidgets import QDialog, QInputDialog, QMessageBox, QVBoxLayout, QWidget
+
+from MiniAgent.miniagent.config import save_settings
+from MiniAgent.miniagent.gui import MiniAgent
+
+
+class AgentPage:
+    def __init__(self, app):
+        self.app = app
+        self.view = QWidget()
+        self.layout = QVBoxLayout(self.view)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.panel = MiniAgent(embedded=True)
+        self.layout.addWidget(self.panel)
+        self.panel.back.connect(self.back)
+        self.panel.connect_provider.connect(self.connect)
+        self.panel.popout.connect(self.detach)
+        self.popup = QDialog(app)
+        self.popup.setWindowTitle("MiniAgent")
+        self.popup.resize(1120, 800)
+        QVBoxLayout(self.popup).setContentsMargins(0, 0, 0, 0)
+        self.popup.finished.connect(self.dock)
+
+    def back(self):
+        self.popup.close()
+        self.app.navigate("overview")
+
+    def detach(self):
+        if self.popup.isVisible():
+            self.popup.close()
+            return
+        self.popup.layout().addWidget(self.panel)
+        self.panel.pop.setText("嵌回主窗口")
+        self.panel.show()
+        self.popup.show()
+        self.app.navigate("overview")
+
+    def dock(self, *_):
+        self.layout.addWidget(self.panel)
+        self.panel.pop.setText("独立窗口 ↗")
+        self.panel.show()
+
+    def enter(self):
+        if self.popup.isVisible():
+            self.popup.close()
+        self.panel.enter()
+
+    def connect(self):
+        if self.panel.process:
+            return
+        if not self.app.can_manage:
+            self.app.notice("请先登录 PrivacyGate，再添加网关模型。", error=True)
+            self.back()
+            self.app.open_account()
+            return
+        self.app.request("GET", "/account/routes", callback=self.offer)
+
+    def offer(self, data):
+        routes = [r for r in data["routes"] if r["tool_calls"]]
+        if not routes:
+            QMessageBox.information(self.panel, "连接 PrivacyGate", "请先在上游路由配置支持工具调用的模型。")
+            return
+        names = [r["alias"] for r in routes]
+        epoch = self.app.epoch
+        picker = QInputDialog(self.panel)
+        picker.setWindowTitle("连接 PrivacyGate")
+        picker.setLabelText("选择路由。确认后将生成 Harness 令牌，并以明文写入本机 MiniAgent 配置。\n"
+                            "退出网关账号后仍可使用，直到在「我的账号」中撤销令牌。")
+        picker.setOption(QInputDialog.UseListViewForComboBoxItems)
+        picker.setComboBoxItems(names)
+        picker.setTextValue(names[0])
+        picker.setOkButtonText("连接")
+        picker.setCancelButtonText("取消")
+        accepted = picker.exec()
+        alias = picker.textValue()
+        picker.deleteLater()
+        if not accepted or epoch != self.app.epoch:
+            return
+        if not self.panel.reload_models():
+            return
+        settings = self.panel.settings
+        name = "PrivacyGate · "+alias
+        if name in settings["models"]:
+            QMessageBox.information(self.panel, "已存在", "请在模型设置中管理同名配置。")
+            return
+
+        def created(result):
+            settings["models"][name] = dict(base_url=self.app.gateway.endpoint, model=alias,
+                api_key=result["token"], stream=True)
+            settings["default_model"] = settings["default_model"] or name
+            try:
+                save_settings(settings)
+            except OSError:
+                self.app.request("DELETE", "/account/tokens/"+result["id"])
+                self.panel.status.setText("无法写入 MiniAgent 配置。")
+                return
+            self.panel.choose(name)
+            self.panel.status.setText("已连接 "+name)
+        self.app.request("POST", "/account/tokens", body={"label": "MiniAgent GUI"}, callback=created)
+
+    def clear(self):
+        if self.app.closing:
+            self.panel.stop()
+            self.popup.close()

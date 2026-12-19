@@ -113,7 +113,7 @@ class ContinuityTests(unittest.TestCase):
                     {"role": "user", "content": "last"}]
         response = self.send(messages=messages)
         self.check(response, "raw")
-        self.assertEqual(self.sent[0]["messages"], messages)
+        self.assertEqual(self.sent[0]["messages"][1:], messages)
         record = self.client.get("/account/debug/" + response.headers["X-Request-ID"]).json()
         self.assertEqual(record["action"], "completed_fallback_raw")
         self.assertEqual(json.loads(record["stages"]["mappings"]), [])
@@ -124,7 +124,7 @@ class ContinuityTests(unittest.TestCase):
     def test_partial_preserves_other_masks_and_block_is_not_bypassed(self):
         self.check(self.send(stop="other@example.com"), "partial")
         self.assertEqual(self.sent[0]["stop"], "other@example.com")
-        self.assertRegex(self.sent[0]["messages"][0]["content"], TOKEN)
+        self.assertRegex(self.sent[0]["messages"][-1]["content"], TOKEN)
         self.route(1, "block")
         self.assertEqual(self.send().status_code, 422)
         self.assertEqual(len(self.sent), 1)
@@ -149,8 +149,102 @@ class ContinuityTests(unittest.TestCase):
 
         self.privacy.ner.detect = fail_arguments
         self.assertIn("tool_calls", self.check(self.send(), "response_l1"))
-        self.reply = lambda body: tool(TOKEN.search(body["messages"][0]["content"])[0])
+        self.reply = lambda body: tool(TOKEN.search(body["messages"][-1]["content"])[0])
         self.assertNotIn("tool_calls", self.check(self.send(), "response_stopped"))
         self.reply = lambda _: {"content": "OK"}
         self.assertEqual(self.check(self.send("continue"), None)["content"], "OK")
         self.assertEqual(len(self.sent), 3)
+
+    def adaptive(self):
+        key = self.client.get("/admin/profiles").json()["default_profile_id"]
+        self.client.patch("/admin/profiles/" + key, json={"gate3_failure": "adaptive"}).raise_for_status()
+
+    def test_adaptive_long_history_prioritizes_user_and_reuses_spans(self):
+        self.adaptive()
+        self.route(3)
+        visited = []
+        self.privacy.redactor.analyze = lambda text, *_: visited.append(("L3", text)) or "- None"
+
+        def detect(text):
+            visited.append(("L2", text))
+            i = text.find("王甲")
+            return [Span(i, i+2, True, "person")] if i >= 0 else []
+        self.privacy.ner.detect = detect
+        original = "请将负责人更正为王甲"
+        messages = [{"role": "user", "content": "hello"}]
+        for n in range(21):
+            messages.append({"role": "assistant", "content": "OK"})
+        for size in (5095, 5155):
+            messages.append({"role": "tool", "tool_call_id": str(size),
+                             "content": "<div>王甲 demo@example.com</div>".ljust(size, "x")})
+        messages.append({"role": "user", "content": original})
+        for _ in range(2):
+            result = self.check(self.send(messages=messages), "history_l1")
+            self.assertEqual(result["content"], original)
+            self.assertNotIn("王甲", str(self.sent[-1]))
+            self.assertNotIn("demo@example.com", str(self.sent[-1]))
+            self.assertIn("x"*5000, self.sent[-1]["messages"][-2]["content"])
+        self.assertEqual(visited, [("L2", original), ("L3", original), ("L2", "hello"), ("L3", "hello")])
+        info = self.gateway.runtime.recent[0][1]["adaptive"]
+        self.assertEqual((info["user"], info["reused"]), (3, 2))
+        with patch("gateway.adaptive.headroom", return_value=0):
+            self.check(self.send(messages=messages), "history_l1")
+            self.assertNotIn("王甲", str(self.sent[-1]))
+
+    def test_adaptive_skips_models_under_pressure_and_never_uses_raw(self):
+        self.adaptive()
+        with patch("gateway.adaptive.headroom", return_value=0), patch.object(self.privacy.ner, "detect") as detect:
+            self.check(self.send(), "l1")
+            detect.assert_not_called()
+            self.assertNotIn("demo@example.com", str(self.sent[-1]))
+            with patch.object(self.privacy.rules, "detect", side_effect=RuntimeError("fault")):
+                self.assertEqual(self.send().status_code, 503)
+            self.assertEqual(len(self.sent), 1)
+        self.route(2, "block")
+        self.assertEqual(self.send().status_code, 422)
+
+    def test_adaptive_preserves_user_mask_after_tool_failure(self):
+        self.adaptive()
+        def detect(text):
+            if text == "tool":
+                raise TimeoutError()
+            return [Span(0, 2, True)]
+        self.privacy.ner.detect = detect
+        self.check(self.send(messages=[{"role": "user", "content": "王甲"},
+                                       {"role": "tool", "tool_call_id": "x", "content": "tool"}]), "history_l1")
+        self.assertNotIn("王甲", str(self.sent[-1]))
+
+    def test_adaptive_uses_l2_after_semantic_failure(self):
+        self.adaptive()
+        self.route(3)
+        self.privacy.redactor.analyze = lambda *_: ""
+        self.check(self.send(), "l2")
+        self.assertNotIn("demo@example.com", str(self.sent[-1]))
+
+    def test_adaptive_semantic_timeout_keeps_user_entities(self):
+        self.adaptive()
+        self.route(3)
+        self.privacy.ner.detect = lambda _: [Span(0, 2, True, "person")]
+        release = Event()
+        self.privacy.redactor.analyze = lambda *_: release.wait(2) and "- None"
+        try:
+            with patch("gateway.adaptive.MODEL_SECONDS", .2):
+                self.check(self.send("王甲来了"), "l2")
+            self.assertNotIn("王甲", str(self.sent[-1]))
+        finally:
+            release.set()
+
+    def test_adaptive_timeout_isolated_from_l1(self):
+        self.adaptive()
+        release = Event()
+        def delayed(text):
+            release.wait(2)
+            return [Span(0, 1, True)]
+        self.privacy.ner.detect = delayed
+        try:
+            with patch("gateway.adaptive.MODEL_SECONDS", .15):
+                self.check(self.send(), "l1")
+            self.assertEqual(len(self.sent), 1)
+            self.assertNotIn("demo@example.com", str(self.sent))
+        finally:
+            release.set()

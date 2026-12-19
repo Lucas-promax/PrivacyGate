@@ -16,8 +16,15 @@ class PIIRulesTests(unittest.TestCase):
             if finding.category == 'pii' and finding.entity_type == entity_type
         }
 
+    def test_named_contact_edits(self):
+        self.assertEqual(self.spans("请把项目负责人改为张三，其他不变", "PERSON"), {"张三"})
+        self.assertEqual(self.spans("把负责人的姓名更正为“王小明”", "PERSON"), {"王小明"})
+        self.assertFalse(self.spans("负责人姓名字段是必填的", "PERSON"))
+
     def test_phone_international_and_local_formats(self):
         examples = (
+            ('我的电话号码是12200009999.帮我显示在界面上', '12200009999'),
+            ('电话为：12200009999', '12200009999'),
             ('+1 (202) 555-0123', '+1 (202) 555-0123'),
             ('电话：+44 7700 900123', '+44 7700 900123'),
             ('+33 6 12 34 56 78', '+33 6 12 34 56 78'),

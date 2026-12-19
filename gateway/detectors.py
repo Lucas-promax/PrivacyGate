@@ -3,13 +3,15 @@
 import os
 from pathlib import Path
 import subprocess
-from threading import Lock
+from threading import Event, Lock, Thread
 from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 import httpx
 
 from .errors import GatewayError
+from .runtime import CURRENT
+from .memory import headroom, MIB
 
 PROJECT = Path(__file__).resolve().parent.parent
 
@@ -20,6 +22,34 @@ class DetectorRuntime:
         self.client = client
         self.processes = {}
         self.lock = Lock()
+        self.stopping = Event()
+        self.cooldown = {}
+        self.watcher = Thread(target=self._watch, name="detector-memory", daemon=True)
+        self.watcher.start()
+
+    def _watch(self):
+        # Only manage children started here. Never kill an external service.
+        while not self.stopping.wait(.25):
+            if not any(p.poll() is None for p in self.processes.copy().values()):
+                continue
+            available = headroom()
+            if available is not None and available < 0:
+                for level in ("gate3", "gate2"):
+                    if self.retire(level):
+                        break
+
+    def retire(self, level):
+        process = self.processes.get(level)
+        if not process or process.poll() is not None:
+            return False
+        self.cooldown[level] = monotonic() + 60
+        process.terminate()
+        try:
+            process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        return True
 
     def ensure(self, route):
         self.ensure_gate2(route)
@@ -57,16 +87,41 @@ class DetectorRuntime:
         return status
 
     def _ensure(self, level, url, command, env=None):
+        job = CURRENT.get()
+
+        def report(event):
+            if job:
+                job.pool.log(job.owner, "detector", f"{level}_{event}", job.key)
+
         with self.lock:
+            if self.stopping.is_set() or monotonic() < self.cooldown.get(level, 0):
+                report("cooldown")
+                raise self._unavailable(level)
+            old = self.processes.get(level)
+            if old and old.poll() is not None:
+                self.processes.pop(level)
+                if old.returncode and not self.cooldown.pop(level, None):
+                    self.cooldown[level] = monotonic() + 60
+                    report("exited")
+                    raise self._unavailable(level)
             state = self._probe(url)
             if state == 200:
                 return
             if state is None and command:
+                # Estimated cold-start working sets, not machine-wide caps.
+                available = headroom()
+                # Qwen uses a file-backed mmap. Account for KV cache, compute
+                # buffers and active pages separately from reclaimable weights.
+                required = (2560 if level == "gate2" else 1792) * MIB
+                if available is not None and available < required:
+                    report("low_memory")
+                    raise GatewayError(503, "detector_unavailable", "Insufficient memory to load detector.")
                 folder = self.profiles.root / "detectors"
                 folder.mkdir(mode=0o700, exist_ok=True)
                 process = self.processes.get(level)
                 if process is None or process.poll() is not None:
                     try:
+                        report("starting")
                         path = folder / f"{level}.log"
                         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
                         with os.fdopen(fd, "ab") as log:
@@ -80,13 +135,15 @@ class DetectorRuntime:
                 raise self._unavailable(level)
 
             deadline = monotonic() + 45
-            while monotonic() < deadline:
+            while not self.stopping.is_set() and monotonic() < deadline:
                 if self._probe(url) == 200:
+                    report("ready")
                     return
                 process = self.processes.get(level)
                 if process and process.poll() is not None:
                     break
                 sleep(.25)
+            self.retire(level)
             raise self._unavailable(level)
 
     @staticmethod
@@ -95,6 +152,8 @@ class DetectorRuntime:
                             f"{level.upper()} is unavailable. Check its local service or the detector log.")
 
     def close(self):
+        self.stopping.set()
+        self.watcher.join(timeout=2)
         for process in self.processes.values():
             if process.poll() is None:
                 process.terminate()

@@ -335,3 +335,32 @@ def test_fallback_warns_without_changing_history(workspace):
     history = agent.turn(history, "continue")
     assert [item["content"] for item in history] == ["hello", "OK", "continue", "OK"]
     assert len(notices) == 2 and "原文" in notices[0]
+
+
+def test_recent_ten_shared_sessions(tmp_path):
+    store = SessionStore(tmp_path / "sessions")
+    created = [store.create(tmp_path, "local") for _ in range(10)]
+    created[0]["messages"].append({"role": "user", "content": "保留此会话"})
+    store.save(created[0])
+    store.create(tmp_path, "local")
+    assert len(store.list()) == 10
+    assert not store.path(created[1]["id"]).exists()
+    assert store.load(created[0]["id"])["messages"][0]["content"] == "保留此会话"
+
+
+def test_desktop_stream_uses_provider_config_and_accumulates_tools():
+    from miniagent.desktop import DesktopClient
+
+    def response(request):
+        assert str(request.url) == "https://example.test/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer sample"
+        assert json.loads(request.content)["stream"]
+        chunks = [{"tool_calls":[{"index":0, "id":"t1", "function":{"name":"read_", "arguments":'{"path":'}}]},
+                  {"tool_calls":[{"index":0, "function":{"name":"file","arguments":'"a"}'}}]}]
+        data = "".join("data: "+json.dumps({"choices":[{"delta":d,"finish_reason":"tool_calls" if i else None}]})
+                       +"\n\n" for i,d in enumerate(chunks))
+        return httpx.Response(200, text=data+"data: [DONE]\n\n")
+
+    client = DesktopClient(dict(base_url="https://example.test/v1", api_key="sample"), httpx.MockTransport(response))
+    result = client.complete({"model":"sample"})
+    assert result["tool_calls"][0]["function"] == {"name":"read_file","arguments":'{"path":"a"}'}

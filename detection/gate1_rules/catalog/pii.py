@@ -35,12 +35,17 @@ def pii(rule_id, entity_type, pattern, example, expected, reason, *, validator=N
 
 
 RULES = (
+    pii('cn_name_context', 'PERSON',
+        r'(?:负责人(?:的?姓名)?|联系人(?:的?姓名)?|姓名)[ \t]*'
+        r'(?:(?:更正|修改|更新|替换|变更|改)(?:为|成)|是|为|[:：=])[ \t]*[“「"]?'
+        r'(?P<value>[一-鿿]{2,4})(?=$|[\s，。；、！？,.!?;”」"<])',
+        '请把项目负责人改为王小明。', '王小明', '明确姓名字段或负责人变更指令', suspected=True),
     pii('phone_international', 'PHONE',
         LEFT + r'(?P<value>\+' + PHONE_BODY + EXTENSION + ')' + DIGIT_END,
         '联系 +44 7700 900123', '+44 7700 900123', '国际电话号码外形候选',
         validator='phone_international', suspected=True),
     pii('phone_context', 'PHONE',
-        PHONE_FIELDS + LABEL_END + r'(?P<value>(?:\+)?' + PHONE_BODY + EXTENSION + ')' + DIGIT_END,
+        PHONE_FIELDS + r'(?:[ \t]*(?:是|为))?' + LABEL_END + r'(?P<value>(?:\+)?' + PHONE_BODY + EXTENSION + ')' + DIGIT_END,
         'phone: 07700 900123 ext. 42', '07700 900123 ext. 42', '电话字段与号码外形符合',
         validator='phone_context', suspected=True),
     pii('phone_cn_mobile', 'PHONE',

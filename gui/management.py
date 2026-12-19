@@ -2,10 +2,10 @@
 
 from base64 import b64encode
 import json
-from time import monotonic
+from time import strftime
 from urllib.parse import quote
 
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt
+from PySide6.QtCore import QTimer, QByteArray, QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImageIOHandler, QImageReader
 from PySide6.QtWidgets import (
     QButtonGroup, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLineEdit,
@@ -61,7 +61,8 @@ class Overview:
         line = QHBoxLayout()
         self.resource_summary = label("", "sectionTitle", wrap=True)
         line.addWidget(self.resource_summary, 1)
-        line.addWidget(button("重新检查", self.check_resources))
+        self.recheck = button("重新检查", self.recheck_resources)
+        line.addWidget(self.recheck)
         row.addLayout(line)
         self.resource_details = label("", "muted", wrap=True)
         self.resource_details.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -108,7 +109,7 @@ class Overview:
 
         setup, box = card("接入 Harness")
         box.addWidget(label("在客户端填写网关地址和模型名 default，再使用我的账号中生成的接入令牌。", "muted", wrap=True))
-        box.addWidget(label("适用协议 · OpenAI 兼容的非流式 Chat Completions", "muted", wrap=True))
+        box.addWidget(label("适用协议 · OpenAI 兼容 Chat Completions，支持流式与非流式。在 MiniAgent 侧栏选择「连接 PrivacyGate」即可添加路由。", "muted", wrap=True))
         actions = QHBoxLayout()
         self.account = button("管理接入令牌", lambda: app.navigate("account"), "primary")
         self.routes = button("配置上游路由", lambda: app.navigate("routes"))
@@ -118,6 +119,21 @@ class Overview:
         box.addLayout(actions)
         layout.addWidget(setup)
         layout.addStretch()
+
+    def recheck_resources(self):
+        self.recheck.setEnabled(False)
+        self.recheck.setText("检查中…")
+        self.resource_summary.setText("正在检查本地资源…")
+
+        def finish():
+            try:
+                self.check_resources()
+                self.resource_summary.setText(self.resource_summary.text() + "  ·  " + strftime("%H:%M:%S"))
+                self.app.notice("资源检查完成，详情见网关总览。")
+            finally:
+                self.recheck.setText("重新检查")
+                self.recheck.setEnabled(True)
+        QTimer.singleShot(160, self.recheck, finish)
 
     def check_resources(self):
         local = not getattr(self.app.gateway.args, "manual_detectors", False)
@@ -212,6 +228,9 @@ class Overview:
             self.update()
 
         def result(payload):
+            if payload.get("detector_models"):
+                self.app.notice("预热完成。所选模型将在检测时调用。")
+                return
             self.app.notice("所需检测器已就绪。" if payload["auto_detectors"]
                             else "网关使用手动启动的检测器。")
 
@@ -282,7 +301,6 @@ class Account:
     def __init__(self, app):
         self.app = app
         self.items = []
-        self.profile_fetched_at = None
         self.avatar_busy = False
         self.view, layout = page("我的账号", "管理你的头像、账号档案和 Harness 接入令牌。")
         profile, box = card()
@@ -312,10 +330,29 @@ class Account:
         box.addLayout(row)
         layout.addWidget(profile)
         preferences, box = card("隐私处理设置")
+        models = QHBoxLayout()
+        self.detector_boxes = {}
+        for gate, title, default in (("gate2", "L2 · 实体识别", "UIE · uie-m-base"),
+                                     ("gate3", "L3 · 语义检测", "千问 · Qwen3-4B")):
+            column = QVBoxLayout()
+            column.addWidget(label(title))
+            choice = SelectBox()
+            choice.setAccessibleName(title)
+            choice.addItem(default, "")
+            for number, model in enumerate(("deepseek-flash", "gpt-6.2-sol"), 1):
+                choice.addItem(f"本地模型{number}", model)
+                choice.setItemData(number, model, Qt.ToolTipRole)
+            choice.setEnabled(False)
+            self.detector_boxes[gate] = choice
+            column.addWidget(choice)
+            models.addLayout(column, 1)
+        box.addLayout(models)
+        box.addWidget(label("测试台和通过网关接入的客户端共用此设置。检测层级由测试台或上游路由决定。", "muted", wrap=True))
         options = QHBoxLayout()
-        options.addWidget(label("隐私检测失败时"))
+        options.addWidget(label("检测策略"))
         self.gate3_failure = SelectBox()
-        self.gate3_failure.addItem("暂停并询问（推荐）", "manual")
+        self.gate3_failure.addItem("暂停并询问", "manual")
+        self.gate3_failure.addItem("智能降级（用户输入优先）", "adaptive")
         self.gate3_failure.addItem("自动跳过 L3", "ignore")
         self.gate3_failure.addItem("对话优先（可能发送原文）", "continue")
         self.gate3_failure.setEnabled(False)
@@ -324,7 +361,7 @@ class Account:
         self.save_gate3.setEnabled(False)
         options.addWidget(self.save_gate3)
         box.addLayout(options)
-        box.addWidget(label("前两项仅处理 L3 失败。暂停询问 60 秒后阻断，自动跳过则继续执行 L1/L2。对话优先会逐级降级，必要时发送含隐私的原文。命中阻断模式仍生效。", "muted", wrap=True))
+        box.addWidget(label("智能降级优先检测用户消息，长历史、工具参数或资源不足时只执行 L1，可能漏检姓名和语义隐私。暂停询问与自动跳过仅处理 L3 失败。对话优先可能发送原文。阻断模式仍生效。", "muted", wrap=True))
         layout.addWidget(preferences)
         transfer, box = card("用户数据")
         box.addWidget(label("导出包含配置、头像、审计和会话摘要。加密备份另含路由密钥和持久映射，仅限本机原账号恢复。", "muted", wrap=True))
@@ -360,11 +397,13 @@ class Account:
 
     def clear(self):
         self.items = []
-        self.profile_fetched_at = None
         self.avatar_busy = False
         self.username.clear()
         self.profile.clear()
         self.gate3_failure.setCurrentIndex(0)
+        for choice in self.detector_boxes.values():
+            choice.setCurrentIndex(0)
+            choice.setEnabled(False)
         self.gate3_failure.setEnabled(False)
         self.save_gate3.setEnabled(False)
         self.show_avatar()
@@ -373,10 +412,7 @@ class Account:
         self.revoke.setEnabled(False)
 
     def enter(self):
-        if self.profile_fetched_at is None or monotonic() - self.profile_fetched_at > 10:
-            self.refresh()
-        else:
-            self.refresh_tokens()
+        self.refresh()
 
     def refresh(self):
         if not self.app.can_manage:
@@ -390,22 +426,46 @@ class Account:
         self.app.request("GET", "/account/tokens", callback=self.show_tokens)
 
     def show_profile(self, profile):
-        self.profile_fetched_at = monotonic()
+        self.profile_version = profile["config_version"]
+        for gate, choice in self.detector_boxes.items():
+            for index in (1, 2):
+                model = choice.itemData(index)
+                available = model in profile.get("available_detectors", ())
+                choice.model().item(index).setEnabled(available)
+                choice.setItemData(index, model if available else f"请先配置 {model} 路由和密钥", Qt.ToolTipRole)
+            choice.setCurrentIndex(choice.findData(profile.get("detector_models", {}).get(gate, "")))
+            choice.setEnabled(True)
         mode = MAPPING_MODES[profile["effective_mapping_mode"]]
         self.profile.setText(f"档案 {profile['id']}  ·  映射方式 {mode}")
-        self.gate3_failure.setCurrentIndex(self.gate3_failure.findData(profile.get("gate3_failure", "manual")))
+        self.saved_failure = profile.get("gate3_failure", "manual")
+        self.gate3_failure.setCurrentIndex(self.gate3_failure.findData(self.saved_failure))
         self.gate3_failure.setEnabled(True)
         self.save_gate3.setEnabled(True)
 
     def save_gate3_failure(self):
+        policy = self.gate3_failure.currentData()
+        if policy == "continue" and self.saved_failure != policy:
+            epoch = self.app.epoch
+            answer = QMessageBox.question(
+                self.view, "允许检测失败时自动发送原文？",
+                "此设置适用于本账号所有客户端的脱敏路由。若所有检测层均失败，网关将直接发送原始请求，"
+                "包括历史消息和工具结果，发送前不会再逐次询问。仍要启用对话优先吗？",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if self.app.epoch != epoch:
+                return
+            if answer != QMessageBox.Yes:
+                self.gate3_failure.setCurrentIndex(self.gate3_failure.findData(self.saved_failure))
+                return
         path = f"/admin/profiles/{self.app.identity['profile_id']}"
         self.save_gate3.setEnabled(False)
 
         def saved(profile):
             self.show_profile(profile)
-            self.app.notice("Gate 3 失败处理设置已保存。")
+            self.app.notice("检测模型和策略已保存，下次请求生效。")
 
-        self.app.request("PATCH", path, body={"gate3_failure": self.gate3_failure.currentData()},
+        models = {gate: box.currentData() for gate, box in self.detector_boxes.items() if box.currentData()}
+        self.app.request("PATCH", path, body={"gate3_failure": policy, "detector_models": models,
+                                             "config_version": self.profile_version},
                          callback=saved, settled=lambda: self.save_gate3.setEnabled(True))
 
     def show_avatar(self):

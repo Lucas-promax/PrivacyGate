@@ -1,10 +1,15 @@
 import json
+from tempfile import NamedTemporaryFile
+from fcntl import flock, LOCK_EX
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import DATA_ROOT
+
+
+MAX_SESSIONS = 10
 
 
 class SessionStore:
@@ -28,17 +33,22 @@ class SessionStore:
 
     def save(self, session):
         """接收会话字典，更新时间并通过临时文件替换保存，无返回值。"""
-        session["updated_at"] = datetime.now(timezone.utc).isoformat()
         target = self.path(session["id"])
-        temporary = target.with_suffix(".tmp")
-        temporary.touch(mode=0o600, exist_ok=True)
-        temporary.write_text(json.dumps(session, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporary.replace(target)
+        with (self.directory / ".lock").open("a") as lock:
+            flock(lock, LOCK_EX)
+            session["updated_at"] = datetime.now(timezone.utc).isoformat()
+            with NamedTemporaryFile("w", dir=self.directory, encoding="utf-8", delete=False) as f:
+                json.dump(session, f, ensure_ascii=False, indent=2)
+            Path(f.name).replace(target)
+            for old in self.list()[MAX_SESSIONS:]:
+                self.path(old["id"]).unlink(missing_ok=True)
 
     def load(self, session_id):
         """接收会话 ID，读取并返回会话字典，记录无效时抛出异常。"""
         session = json.loads(self.path(session_id).read_text(encoding="utf-8"))
-        if session.get("id") != session_id:
+        if (not isinstance(session, dict) or session.get("id") != session_id
+                or not all(isinstance(session.get(k), str) for k in ("title", "workspace", "model", "updated_at"))
+                or not isinstance(session.get("messages"), list)):
             raise ValueError("会话 ID 不匹配")
         return session
 

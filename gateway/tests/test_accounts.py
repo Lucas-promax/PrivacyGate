@@ -529,3 +529,62 @@ class AccountTests(unittest.TestCase):
             self.assertEqual(reopened.get(path, headers=owner).raise_for_status().json(), avatar)
         self.client.put(path, headers=owner, json={"image": None}).raise_for_status()
         self.assertIsNone(self.client.get(path, headers=owner).json()["image"])
+
+    def test_detector_selection_preview_harness_and_reset(self):
+        from unittest.mock import Mock, patch
+        gateway = self.app.state.gateway
+        runtime = gateway.detectors = Mock()
+        alice, bob = self.account("alice"), self.account("bob")
+        auth = self.headers(alice)
+        path = "/admin/profiles/" + alice["profile_id"]
+        self.route(alice, level=3, policies=["hide plans"])
+        self.route(bob, level=2)
+        selected = {"gate2": "deepseek-flash", "gate3": "gpt-6.2-sol"}
+
+        def configure(models):
+            return self.client.patch(path, headers=auth, json={"detector_models": models})
+
+        self.assertEqual(configure(selected).status_code, 400)
+        self.route(alice, "ds", model=selected["gate2"], base_url="https://api.deepseek.com")
+        self.route(alice, "gpt", model=selected["gate3"], base_url="https://ckffai.com/v1")
+        configure(selected).raise_for_status()
+        self.assertEqual(self.client.get(path, headers=auth).json()["detector_models"], selected)
+        self.client.post("/account/warmup", headers=auth).raise_for_status()
+        self.assertFalse(runtime.mock_calls)
+        self.assertEqual(self.client.delete("/account/routes/ds", headers=auth).status_code, 400)
+        text = "苏小白来了，苏小白回去了"
+        local = gateway.privacy.ner.detect = Mock(return_value=[])
+        calls = []
+        original = gateway.upstream.complete
+
+        def complete(route, body, **kwargs):
+            if route.model not in selected.values():
+                return original(route, body, **kwargs)
+            calls.append((route.model, kwargs["managed_key"]))
+            content = '{"entities":[{"type":"姓名","value":"苏小白"}]}' if route.model == selected["gate2"] else "- None"
+            return {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+
+        with patch.object(gateway.upstream, "complete", side_effect=complete):
+            preview = self.client.post("/account/preview/send", headers=auth,
+                                       json={"text": text, "model": "default"}).json()
+            self.assertEqual(preview["hits"]["gate2"], 2)
+            self.assertNotIn("苏小白", preview["forwarded"])
+            response = self.complete(self.harness(alice), text)
+            self.assertEqual(response.json()["choices"][0]["message"]["content"], text)
+            self.assertNotIn("苏小白", self.sent[-1][-1])
+            self.assertEqual(len(calls), 4)
+            self.assertEqual(set(calls), {("deepseek-flash", "fixture-upstream-ds"),
+                                          ("gpt-6.2-sol", "fixture-upstream-gpt")})
+            local.assert_not_called()
+            self.assertFalse(runtime.mock_calls)
+            self.complete(self.harness(bob), text).raise_for_status()
+            local.assert_called_once()
+            configure({"gate3": selected["gate3"]}).raise_for_status()
+            runtime.reset_mock()
+            self.complete(self.harness(alice), text).raise_for_status()
+            runtime.ensure_gate2.assert_called_once()
+            runtime.ensure_gate3.assert_not_called()
+            configure({}).raise_for_status()
+            self.client.post("/account/warmup", headers=auth).raise_for_status()
+            runtime.ensure.assert_called_once()
+        gateway.detectors = None

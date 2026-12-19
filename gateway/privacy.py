@@ -14,7 +14,9 @@ from detection.gate2_ner.entities import PROMPT_TYPES
 from detection.gate3_llm import AdversarialRedactor, OpenAIChatClient, RedactionError
 
 from .config import Gate2Settings, Gate3Settings, Route
+from .runtime import measure
 from .errors import GatewayError
+from .http_json import unique_object
 
 TOKEN = re.compile(r"\[PG_[0-9a-f]{12}_[0-9]+\]")
 # Some models strip brackets from placeholders. Never pass these IDs to a tool.
@@ -98,10 +100,11 @@ class PrivacyEngine:
                 step = {"stage": "gate1", "phase": phase, "input": text}
                 steps.append(step)
             placeholders = [match.span() for match in TOKEN.finditer(text)]
-            hits = [
-                hit for hit in self.rules.detect(TextDocument("payload", text))
-                if not any(start <= hit.start < hit.end <= end for start, end in placeholders)
-            ]
+            with measure("gate1"):
+                hits = [
+                    hit for hit in self.rules.detect(TextDocument("payload", text))
+                    if not any(start <= hit.start < hit.end <= end for start, end in placeholders)
+                ]
             counts["gate1"] += len(hits)
             spans = [Span(hit.start, hit.end, hit.category == "pii", hit.entity_type.lower()) for hit in hits]
             if step is not None:
@@ -114,7 +117,8 @@ class PrivacyEngine:
                 if steps is not None:
                     step = {"stage": "gate2", "phase": phase, "input": ner_text}
                     steps.append(step)
-                ner = self.ner.detect(ner_text) if ner_text.strip() else []
+                with measure("gate2"):
+                    ner = self.ner.detect(ner_text) if ner_text.strip() else []
                 # UIE can return the prompt label itself once its value is masked.
                 ner = [span for span in ner if not (
                     type(span.start) is type(span.end) is int
@@ -138,7 +142,8 @@ class PrivacyEngine:
 
     def analyze(self, text: str, route: Route) -> str | None:
         try:
-            findings = self.redactor.analyze(text, (*route.gate3_policies, IGNORE_TOKENS))
+            with measure("gate3"):
+                findings = self.redactor.analyze(text, (*route.gate3_policies, IGNORE_TOKENS))
         except RedactionError:
             raise privacy_error("gate3_error") from None
         if not isinstance(findings, str) or not findings.strip():
@@ -149,7 +154,8 @@ class PrivacyEngine:
         if diagnostics is not None:
             diagnostics.update(candidate=None, result="model_error", hits={})
         try:
-            revised = self.redactor.rewrite(text, findings)
+            with measure("gate3"):
+                revised = self.redactor.rewrite(text, findings)
         except RedactionError:
             raise privacy_error("gate3_error") from None
         if diagnostics is not None and isinstance(revised, str):
@@ -178,10 +184,13 @@ class PrivacyEngine:
 class PrivacyContext:
     def __init__(self, engine: PrivacyEngine, route: Route,
                  restore_values: dict[str, str] | None = None, entity_types: dict[str, str] | None = None,
-                 *, trace=None, rewrite_diagnostics=None):
+                 *, trace=None, rewrite_diagnostics=None, file_edits=False):
+        self.file_edits = file_edits and route.restore_pii
+        self.issued = set()
         self.engine = engine
         self.route = route
         self.counts = Counter(gate1=0, gate2=0, gate3=0)
+        self.entities = Counter()
         self.prefix = uuid4().hex[:12]
         self.restore_values = dict(restore_values or {})
         self.entity_types = dict(entity_types or {})
@@ -210,7 +219,10 @@ class PrivacyContext:
         cursor = 0
         for span in spans:
             parts.append(text[cursor:span.start])
-            parts.append(self._token(text[span.start:span.end], outgoing and span.restorable, span.entity_type))
+            token = self._token(text[span.start:span.end], outgoing and span.restorable, span.entity_type)
+            if outgoing:
+                self.issued.add(token)
+            parts.append(token)
             cursor = span.end
         return "".join((*parts, text[cursor:]))
 
@@ -241,6 +253,7 @@ class PrivacyContext:
         if self.trace:
             options["report"] = lambda gate, spans: self._report_spans(text, field, gate, spans)
         spans = self.engine.spans(text, self.route, self.counts, **options)
+        self.entities.update(span.entity_type for span in spans)
         if kind != "metadata" and self.tokens:
             known = self._known_spans(text)
             if self.trace:
@@ -280,6 +293,36 @@ class PrivacyContext:
                 if not any(start < right and left < end for left, right in placeholders):
                     spans.append(Span(start, end, token in self.restore_values, self.entity_types.get(token, "pii")))
         return spans
+
+    def tool_arguments(self, name, raw, *, outgoing):
+        # Only opted-in file text can be substituted. A path, shell command or
+        # unknown schema must never acquire a new meaning during restoration.
+        fields = {"write_file": ("content",), "replace_text": ("old", "new")}.get(name)
+        if not self.file_edits or not fields:
+            return self.transform(raw, "tool_arguments", outgoing=outgoing)
+        try:
+            args = json.loads(raw, object_pairs_hook=unique_object)
+        except (ValueError, RecursionError):
+            raise privacy_error("unsafe_content") from None
+        if (not isinstance(args, dict) or args.keys() != {"path", *fields}
+                or not all(isinstance(item, str) for item in args.values())):
+            raise privacy_error("unsafe_content")
+        self._check_arguments(args["path"], outgoing=outgoing)
+        if outgoing:
+            # Re-mask local history, including values without their original label.
+            for field in fields:
+                args[field] = self.transform(args[field], "assistant", outgoing=True)
+        else:
+            for field in fields:
+                value = args[field]
+                for token in TOKEN.findall(value):
+                    if token not in self.issued or token not in self.restore_values:
+                        raise privacy_error("unsafe_content")
+                # Validate the decoded, still-masked content, including damaged
+                # markers. Restore only after validation, then JSON-encode once.
+                self._check_arguments(TOKEN.sub(" ", value), outgoing=False)
+                args[field] = self.restore(value)
+        return json.dumps(args, ensure_ascii=False)
 
     def _check_arguments(self, value, *, outgoing: bool):
         if isinstance(value, str):

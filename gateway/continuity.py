@@ -1,4 +1,6 @@
 """Opt-in, bounded local detection. Only the caller can send to the upstream."""
+from contextvars import copy_context
+from .runtime import CURRENT
 from concurrent.futures import Future
 from copy import copy, deepcopy
 from dataclasses import replace
@@ -59,7 +61,7 @@ class UnrestoredReply:
     def restore(self, text):
         return text
 
-    def transform(self, *args, **kwargs):
+    def tool_arguments(self, name, raw, *, outgoing):
         raise GatewayError(422, "unsafe_content", "Tool arguments could not be verified.")
 
 
@@ -74,22 +76,38 @@ class Continuity:
             raise DetectionTimeout()
         result = Future()
 
+        job = CURRENT.get() if level > 1 else None
+        if job and job.stage != "detect":
+            job = None
+        release = job.reserve_worker() if job else None
+        if job and not release:
+            slot.release()
+            raise DetectionTimeout()
+
         def work():
             try:
-                result.set_result(operation())
+                value = operation()
             except Exception as error:
+                if release:
+                    release()
                 result.set_exception(error)
+            else:
+                if release:
+                    release()
+                result.set_result(value)
             finally:
                 slot.release()
 
         try:
-            Thread(target=work, daemon=True, name=f"privacy-L{level}").start()
+            Thread(target=copy_context().run, args=(work,), daemon=True, name=f"privacy-L{level}").start()
         except RuntimeError:
+            if release:
+                release()
             slot.release()
             raise DetectionTimeout() from None
         return result.result(timeout=seconds)
 
-    def request(self, gateway, body, route, mapping, trace, disconnected):
+    def request(self, gateway, body, route, mapping, trace, disconnected, *, file_edits=False):
         highest = 3 if route.gate3_policies else 2 if route.gate2 else 1
         values = mapping.values() if mapping else None
         types = mapping.types() if mapping else None
@@ -99,7 +117,7 @@ class Continuity:
                 raise GatewayError(408, "review_expired", "Client disconnected before forwarding.")
             selected = route if level == 3 else replace(route, gate2=level == 2, gate3_policies=(), semantic_refs=())
             cls = BestEffortContext if level else UnfilteredRequest
-            context = cls(gateway.privacy, selected, values, types, trace=deepcopy(trace))
+            context = cls(gateway.privacy, selected, values, types, trace=deepcopy(trace), file_edits=file_edits)
 
             def attempt(context=context):
                 if context.route.gate2 and gateway.detectors:
@@ -145,6 +163,7 @@ class Continuity:
             candidate.route = replace(context.route, gate2=level == 2)
             candidate.trace = deepcopy(context.trace)
             candidate.counts = context.counts.copy()
+            candidate.entities = context.entities.copy()
             try:
                 result = self.run(level, lambda ctx=candidate: chat.response(deepcopy(payload), alias, ctx),
                                   min(10, BUDGET[level]))

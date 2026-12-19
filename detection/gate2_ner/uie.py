@@ -29,7 +29,7 @@ class UIEModel:
     """
 
     def __init__(
-        self, *, device: str = "auto", batch_size: int = 16,
+        self, *, device: str = "auto", batch_size: int = 1,
         model: UIEModelName | None = None,
         checkpoint: str | Path | None = None,
     ):
@@ -72,6 +72,8 @@ class UIEModel:
                 schema=list(PROMPT_TYPES),
                 device_id=0 if self.device == "gpu:0" else -1,
                 batch_size=batch_size,
+                # With one example per batch, pad only to the next token bucket.
+                dynamic_max_length=[64, 128, 256, 384, 512] if batch_size == 1 else None,
                 split_sentence=False,
             )
         except Exception:

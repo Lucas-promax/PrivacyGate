@@ -1,0 +1,215 @@
+"""Prioritize user input and keep model work bounded. L1 is never bypassed."""
+from collections import OrderedDict
+from copy import copy, deepcopy
+from dataclasses import replace
+from hashlib import sha256
+from threading import Lock
+from time import monotonic
+
+from .continuity import DetectionTimeout
+from .errors import GatewayError
+from .memory import headroom, MIB
+from .privacy import TOKEN
+from .runtime import measure
+
+# Total wall time for advanced checks, including cold starts. A long tool
+# transcript should not compete with the latest user message for that budget.
+MODEL_SECONDS = 24
+HISTORY_SECONDS = 5
+MAX_USER_CHARS = 1536
+MAX_AUX_CHARS = 512
+
+
+class DetectionCache:
+    """Small process-local cache of offsets, never text or session tokens."""
+    def __init__(self):
+        self.entries = OrderedDict()
+        self.lock = Lock()
+
+    def get(self, key):
+        with self.lock:
+            entry = self.entries.get(key)
+            if entry and monotonic() - entry[0] < 300:
+                self.entries.move_to_end(key)
+                return entry[1:]
+
+    def put(self, key, spans, semantic_clear):
+        if len(spans) > 128:
+            return
+        with self.lock:
+            self.entries[key] = (monotonic(), tuple(spans), semantic_clear)
+            self.entries.move_to_end(key)
+            if len(self.entries) > 256:
+                self.entries.popitem(last=False)
+
+
+class UserNER:
+    """Only replay the exact user input. Rewrite rechecks still run live."""
+    def __init__(self, backend, text, cached):
+        self.backend, self.text, self.cached = backend, text, cached
+        self.spans = None
+
+    def detect(self, text):
+        if text != self.text:
+            return self.backend.detect(text)
+        self.spans = self.cached[0] if self.cached else self.backend.detect(text)
+        return list(self.spans)
+
+
+class Adaptive:
+    def __init__(self, gateway, job, route, version, models):
+        self.models = models
+        self.gateway, self.job, self.route = gateway, job, route
+        self.scope = (job.owner, version)
+        self.target = 3 if route.gate3_policies else 2
+        self.ceiling = self.target
+        self.deadline = monotonic() + MODEL_SECONDS
+        self.ready = 1
+        self.stats = dict(target=self.target, user=0, reused=0, history_l1=0, reason="")
+        job.meta["adaptive"] = self.stats
+        self.rules = replace(route, gate2=False, gate3_policies=(), semantic_refs=())
+        self.entity = replace(route, gate3_policies=(), semantic_refs=())
+
+    def note(self, reason):
+        if reason and reason != self.stats["reason"]:
+            self.stats["reason"] = reason
+            self.job.pool.log(self.job.owner, "detector", reason, self.job.key, "WARN")
+
+    def _ensure_uie(self, route):
+        if self.ready < 2 and self.gateway.detectors:
+            self.job.meta["gate"] = "gate2"
+            self.gateway.detectors.ensure_gate2(route)
+
+    def _prefetch(self, context, text):
+        # Secure entity offsets before Qwen can consume the remaining budget.
+        self._ensure_uie(self.entity)
+        self.job.check()
+        with measure("gate2"):
+            return context.engine.ner.detect(text)
+
+    def _attempt(self, field, context, level, cached, replay):
+        # A timed-out worker cannot modify the live mapping, input or audit trace.
+        trial = deepcopy(context, {id(context.engine): context.engine})
+        trial.route = self.route if level == 3 else self.entity
+        item = replace(field, owner=copy(field.owner))
+        ner = None
+        if field.kind == "user":
+            trial.engine = copy(context.engine)
+            ner = UserNER(context.engine.ner, field.owner[field.key], cached)
+            trial.engine.ner = ner
+        if replay:
+            trial.route = self.entity
+
+        def work():
+            if self.ready < level and self.gateway.detectors and not replay:
+                self._ensure_uie(trial.route)
+                if level == 3:
+                    self.job.meta["gate"] = "gate3"
+                    self.gateway.detectors.ensure_gate3(trial.route)
+            self.job.check()
+            item.apply(trial, outgoing=True)
+
+        if replay:
+            work()
+        else:
+            self.gateway.continuity.run(level, work, max(.01, self.deadline - monotonic()))
+            self.ready = max(self.ready, level)
+        field.owner[field.key] = item.owner[item.key]
+        clear = level == 3 and trial.counts["gate3"] == context.counts["gate3"]
+        trial.route, trial.engine = context.route, context.engine
+        context.__dict__.update(vars(trial))
+        return ner.spans if ner else None, clear
+
+    def fields(self, fields, context):
+        users = [f for f in fields if f.kind == "user"]
+        others = [f for f in fields if f.kind != "user"]
+        large = sum(len(f.owner[f.key]) for f in others) > 2048
+        for index, field in enumerate(users[::-1] + others):
+            self.job.check()
+            text = field.owner[field.key]
+            if not text.strip():
+                continue
+            user = field.kind == "user"
+            if index == 1:
+                self.deadline = min(self.deadline, monotonic() + HISTORY_SECONDS)
+            key = (*self.scope, sha256(text.encode()).digest()) if user else None
+            cached = self.gateway.detection_cache.get(key) if user else None
+            level = self.ceiling
+            if not user and (large or len(text) > MAX_AUX_CHARS or field.kind == "metadata"):
+                level = 1
+                if field.kind != "metadata" and not self.stats["reason"]:
+                    self.note("history_size")
+            elif len(text) > MAX_USER_CHARS:
+                level = 1
+                self.note("input_size")
+            elif level > 1:
+                free = headroom()
+                if free is not None and free < (256 if user else 768)*MIB:
+                    if "gate2" not in self.models:
+                        level = self.ceiling = 1
+                        self.note("memory_pressure")
+                    elif level == 3 and "gate3" not in self.models:
+                        level = self.ceiling = 2
+                        self.note("memory_pressure")
+                if monotonic() >= self.deadline:
+                    level = self.ceiling = 1
+                    self.note("time_budget")
+
+            # Cached UIE offsets remain useful even during a model outage.
+            if cached:
+                level = self.target if cached[1] else max(2, level)
+            reused = bool(cached)
+            while level > 1:
+                try:
+                    if level == 3 and user and not cached and not TOKEN.search(text):
+                        try:
+                            offsets = self.gateway.continuity.run(
+                                2, lambda value=text: self._prefetch(context, value),
+                                max(.01, self.deadline - monotonic()))
+                        except (TimeoutError, DetectionTimeout, GatewayError):
+                            raise
+                        except Exception:
+                            self.note("detector_unavailable")
+                            self.ceiling = level = 1
+                            continue
+                        cached = (offsets, False)
+                        self.ready = max(self.ready, 2)
+                    replay = bool(cached and (level == 2 or cached[1]))
+                    spans, clear = self._attempt(field, context, level, cached, replay)
+                except GatewayError as exc:
+                    # A positive structural finding is not a detector outage.
+                    if exc.code not in {"detector_unavailable", "gate3_unavailable", "gate3_error",
+                                        "invalid_analysis", "invalid_rewrite"}:
+                        raise
+                    self.note(exc.code)
+                    level -= 1
+                    self.ceiling = min(self.ceiling, level)
+                    continue
+                except (DetectionTimeout, TimeoutError):
+                    self.note("time_budget")
+                    if self.gateway.detectors:
+                        self.gateway.detectors.retire(self.job.meta.get("gate", "gate2"))
+                    self.ceiling = 1
+                    level = 2 if cached and level == 3 else 1
+                    continue
+                if reused:
+                    self.stats["reused"] += 1
+                if user and spans is not None and (not replay or not reused):
+                    self.gateway.detection_cache.put(key, spans, clear)
+                break
+            else:
+                context.route = self.rules
+                field.apply(context, outgoing=True)
+            if index == 0 and user:
+                self.stats["user"] = level
+            elif level == 1 and field.kind != "metadata":
+                self.stats["history_l1"] += 1
+        # Response tool arguments can include entire files. Validate them with
+        # rules plus all known mappings, without restarting local models.
+        context.route = self.rules
+
+    def status(self):
+        if 0 < self.stats["user"] < self.target:
+            return "l" + str(self.stats["user"])
+        if self.stats["history_l1"]:
+            return "history_l1"

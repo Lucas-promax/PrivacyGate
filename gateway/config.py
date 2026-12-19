@@ -10,6 +10,21 @@ from urllib.parse import urlsplit
 from .semantic import ITEM_ID
 
 
+# A route alias alone can be reassigned to an unrelated endpoint.
+DEMO_PROVIDERS = {
+    "deepseek-flash": ("https://api.deepseek.com", "https://api.deepseek.com/v1"),
+    "gpt-6.2-sol": ("https://ckffai.com/v1",),
+}
+
+
+def available_detectors(routes):
+    result = {}
+    for alias, route in routes.items():
+        if route.credential_id and route.base_url.rstrip("/") in DEMO_PROVIDERS.get(route.model, ()):
+            result.setdefault(route.model, alias)
+    return result
+
+
 def endpoint(value: str, *, local: bool = False) -> str:
     url = urlsplit(value)
     if (

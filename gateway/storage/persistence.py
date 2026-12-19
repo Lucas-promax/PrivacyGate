@@ -115,6 +115,8 @@ class Persistence:
             raise ValueError
         fields = EDITABLE - {"enabled"} if backup else PORTABLE
         changes = data["settings"]
+        if backup:
+            changes.setdefault("detector_models", {})
         if changes.keys() != fields:
             raise ValueError
         if not backup:
@@ -127,6 +129,8 @@ class Persistence:
         source = asdict(before)
         config = {field: source[field] for field in EDITABLE}
         config.update(changes)
+        if not backup:
+            config["detector_models"] = {}
         after = Profile.parse(key, before.config_version + 1, config)
         avatar = self.store.validate_avatar(data["avatar"])
         return after, avatar, data.get("tables")

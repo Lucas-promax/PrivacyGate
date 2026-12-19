@@ -5,7 +5,7 @@ import httpx
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import Completer, Completion
 
-from .agent import Agent, ChatClient
+from .agent import Agent, ChatClient, request_error
 from .config import load_settings
 from .sessions import SessionStore
 from .workspace import Workspace
@@ -42,24 +42,6 @@ def show_sessions(store):
         print("暂无会话")
     for session in sessions:
         print(f"{session['id']}  {session['model']}  {session['title']}  {session['workspace']}")
-
-
-def request_error(response):
-    """Only display known gateway codes, never an arbitrary upstream response body."""
-    try:
-        code = response.json()["error"]["code"]
-    except (ValueError, TypeError, KeyError, RecursionError):
-        code = None
-    messages = {
-        "review_edit_requested": "已停止本次请求。请修改输入或相关文件后重发，已执行的工具操作不会撤销。",
-        "review_expired": "人工确认已超时或断开，当前请求未发送。请检查网关登录状态。",
-        "privacy_blocked": "隐私策略已阻断请求，请修改敏感内容后重发。",
-        "unsafe_content": "工具参数或结构化字段含敏感内容或占位符，已阻断。请使用安全参数。",
-        "invalid_api_key": "接入令牌无效，请检查账号状态和 MiniAgent 的接入令牌。",
-    }
-    if isinstance(code, str) and code in messages:
-        return messages[code]
-    return f"模型请求失败：HTTP {response.status_code}，请检查配置和服务端。"
 
 
 def run():

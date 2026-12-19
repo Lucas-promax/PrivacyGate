@@ -14,7 +14,7 @@ class ChatUpstream:
     def __init__(self, client: httpx.Client):
         self.client = client
 
-    def complete(self, route: Route, body: dict, *, managed_key: str | None = None, observe=None) -> dict:
+    def complete(self, route: Route, body: dict, *, managed_key: str | None = None, observe=None, stream=None) -> dict:
         try:
             key = managed_key if route.credential_id else secret(route.api_key_env)
         except ValueError:
@@ -32,6 +32,11 @@ class ChatUpstream:
                     observe({"http_status": response.status_code,
                              "body_excerpt": chunk.decode("utf-8", errors="replace")})
                 response.raise_for_status()
+                if stream:
+                    parsed = stream.collect(response, MAX_RESPONSE_BYTES)
+                    if observe:
+                        observe(parsed)
+                    return parsed
                 data = bytearray()
                 for chunk in response.iter_bytes():
                     data.extend(chunk)

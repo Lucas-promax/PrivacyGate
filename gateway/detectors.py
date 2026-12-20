@@ -27,6 +27,7 @@ class DetectorRuntime:
         self.watcher = Thread(target=self._watch, name="detector-memory", daemon=True)
         self.watcher.start()
 
+    # 监控检测器子进程状态。
     def _watch(self):
         # Only manage children started here. Never kill an external service.
         while not self.stopping.wait(.25):
@@ -38,6 +39,7 @@ class DetectorRuntime:
                     if self.retire(level):
                         break
 
+    # 停止指定检测器运行实例。
     def retire(self, level):
         process = self.processes.get(level)
         if not process or process.poll() is not None:
@@ -51,10 +53,12 @@ class DetectorRuntime:
             process.wait()
         return True
 
+    # 按路由配置准备所需的本地检测器。
     def ensure(self, route):
         self.ensure_gate2(route)
         self.ensure_gate3(route)
 
+    # 按需启动并等待 UIE 服务就绪。
     def ensure_gate2(self, route):
         if route.gate2:
             url = self.profiles.gate2.url.rstrip("/")
@@ -63,6 +67,7 @@ class DetectorRuntime:
                        "--port", str(port), "--device", os.environ.get("PRIVACYGATE_UIE_DEVICE", "cpu")]
             self._ensure("gate2", url + "/health", command if port else None)
 
+    # 按需启动并等待本地千问服务就绪。
     def ensure_gate3(self, route):
         if route.gate3_policies:
             url = self.profiles.gate3.base_url.rstrip("/")
@@ -72,6 +77,7 @@ class DetectorRuntime:
             default_model = self.profiles.gate3.model == "qwen3-4b-instruct-2507"
             self._ensure("gate3", url.removesuffix("/v1") + "/health", command if port and default_model else None, env)
 
+    # 解析检测器服务端口。
     @staticmethod
     def _port(url, path):
         parts = urlsplit(url)
@@ -79,6 +85,7 @@ class DetectorRuntime:
             return parts.port or 80
         return None
 
+    # 探测本地检测服务是否已就绪。
     def _probe(self, url):
         try:
             status = self.client.get(url, timeout=1).status_code
@@ -86,6 +93,7 @@ class DetectorRuntime:
             return None
         return status
 
+    # 管理检测器的启动和就绪等待流程。
     def _ensure(self, level, url, command, env=None):
         job = CURRENT.get()
 
@@ -151,6 +159,7 @@ class DetectorRuntime:
         return GatewayError(503, "detector_unavailable",
                             f"{level.upper()} is unavailable. Check its local service or the detector log.")
 
+    # 清理本地检测器子进程。
     def close(self):
         self.stopping.set()
         self.watcher.join(timeout=2)

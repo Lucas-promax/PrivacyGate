@@ -22,6 +22,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 class OpenAIChatClient:
+    # 初始化兼容 OpenAI 协议的模型服务连接配置。
     def __init__(
         self, *, base_url: str, model: str, api_key: str | None = None,
         timeout: float = 120, temperature: float = 0.0,
@@ -48,6 +49,7 @@ class OpenAIChatClient:
         # Keep the policy and source text on the configured connection.
         self._opener = build_opener(ProxyHandler({}), _NoRedirect())
 
+    # 发送非流式聊天请求，返回模型生成的文本。
     def complete(self, *, system: str, user: str, max_tokens: int) -> str:
         body = {
             "model": self._model,

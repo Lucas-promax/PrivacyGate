@@ -20,6 +20,7 @@ SHA256 = "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"
 WEIGHTS = Path(__file__).resolve().parents[2] / MODEL.lower() / FILENAME
 
 
+# 检查本地权重文件的完整性。
 def verified(path: Path) -> bool:
     if not path.is_file() or path.stat().st_size != SIZE:
         return False
@@ -27,6 +28,7 @@ def verified(path: Path) -> bool:
         return hashlib.file_digest(stream, "sha256").hexdigest() == SHA256
 
 
+# 下载指定模型权重并校验文件。
 def download(url: str) -> None:
     if verified(WEIGHTS):
         print(f"Verified {WEIGHTS}")
@@ -47,6 +49,7 @@ def download(url: str) -> None:
     print(f"Downloaded and verified {WEIGHTS}")
 
 
+# 解析下载参数并获取指定版本的量化模型权重。
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", choices=SOURCES, default="huggingface")

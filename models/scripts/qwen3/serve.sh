@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 根据本地权重及环境变量配置启动千问推理服务，监听回环地址。
 set -euo pipefail
 
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)

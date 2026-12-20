@@ -35,6 +35,7 @@ class Field:
     key: str | int
     kind: str
 
+    # 按字段类型调用隐私上下文，原地更新对应的文本或工具参数。
     def apply(self, context: PrivacyContext, *, outgoing: bool):
         if self.kind == "tool_arguments":
             self.owner[self.key] = context.tool_arguments(self.owner["name"], self.owner[self.key], outgoing=outgoing)
@@ -42,15 +43,18 @@ class Field:
             self.owner[self.key] = context.transform(self.owner[self.key], self.kind, outgoing=outgoing)
 
 
+# 条件不成立时抛出协议参数错误。
 def require(condition: bool, message: str):
     if not condition:
         raise invalid(message)
 
 
+# 判断字符串是否符合协议标识符格式。
 def identifier(value) -> bool:
     return isinstance(value, str) and bool(_IDENTIFIER.fullmatch(value))
 
 
+# 递归检测元数据中的字符串及字典键。
 def scan_metadata(value, context: PrivacyContext, *, outgoing: bool):
     if isinstance(value, str):
         context.transform(value, "metadata", outgoing=outgoing)
@@ -63,6 +67,7 @@ def scan_metadata(value, context: PrivacyContext, *, outgoing: bool):
             scan_metadata(child, context, outgoing=outgoing)
 
 
+# 校验聊天请求的生成参数、工具定义及工具选择格式。
 def validate_options(options: dict):
     for name in _BODY_OPTIONS & options.keys():
         require(type(options[name]) in (int, float, bool) or options[name] is None, "Invalid request option.")
@@ -91,6 +96,7 @@ def validate_options(options: dict):
                 and identifier(choice["function"]["name"]), "Invalid tool choice.")
 
 
+# 校验工具调用并收集待处理的参数字段和结构标识符。
 def tool_fields(calls, fields: list[Field], structural: list):
     require(isinstance(calls, list), "tool_calls must be an array.")
     for call in calls:
@@ -108,6 +114,7 @@ def tool_fields(calls, fields: list[Field], structural: list):
         fields.append(Field(function, "arguments", "tool_arguments"))
 
 
+# 校验消息角色与内容结构，收集需要隐私处理的字段。
 def message_fields(message, fields: list[Field], structural: list, *, response: bool = False):
     require(isinstance(message, dict), "Each message must be an object.")
     role = message.get("role")
@@ -146,6 +153,7 @@ def message_fields(message, fields: list[Field], structural: list, *, response: 
 
 
 class ChatCompletions:
+    # 检查聊天请求的顶层字段、模型别名和流式选项。
     def validate(self, body: dict):
         require(isinstance(body, dict) and body.keys() <= _REQUEST_FIELDS, "Unsupported request field.")
         require(isinstance(body.get("model"), str) and bool(body["model"]), "A model alias is required.")
@@ -158,6 +166,7 @@ class ChatCompletions:
             require(body.get("n", 1) == 1, "Streaming supports one choice.")
         require(isinstance(body.get("messages"), list) and bool(body["messages"]), "A nonempty messages array is required.")
 
+    # 检查并脱敏出站消息，注入占位符使用说明后返回外发请求。
     def request(self, body: dict, context: PrivacyContext, *, adaptive=None):
         fields = []
         structural = []
@@ -197,6 +206,7 @@ class ChatCompletions:
         body.setdefault("stream", False)
         return body
 
+    # 验证上游回复格式，检查工具参数并还原回复正文。
     def response(self, payload: dict, alias: str, context: PrivacyContext):
         # llama.cpp adds performance telemetry outside the Chat Completions schema.
         if isinstance(payload, dict):

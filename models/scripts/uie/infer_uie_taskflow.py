@@ -12,6 +12,7 @@ from paddlenlp import Taskflow
 from uie_device import select_device
 
 
+# 使用 PaddleNLP Taskflow 加载模型并执行示例实体抽取。
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", choices=["auto", "cpu", "gpu:0"], default="auto")

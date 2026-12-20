@@ -4,6 +4,7 @@ from pathlib import Path
 MIB = 1024**2
 
 
+# 读取 Linux 和 cgroup 内存限制，返回可用内存字节数。
 def headroom(proc=Path("/proc"), cgroup=Path("/sys/fs/cgroup")):
     try:
         mem = {line.split()[0]: int(line.split()[1]) * 1024

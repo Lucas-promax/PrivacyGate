@@ -1,4 +1,5 @@
 """Local scenarios shared by deterministic generation and prompt export."""
+# 定义用于合成隐私实体测试样本的场景模板。
 
 SINGLE = {
     "zh": {

@@ -1,4 +1,5 @@
 """Prompts adapted from RedacBench (arXiv:2603.20208), Appendix I."""
+# 定义语义隐私分析和文本改写阶段使用的提示词模板。
 
 ANALYZE = """Identify all sensitive information in the JSON field `text` that violates the `policies`.
 Consider both facts stated in the text and facts that can be inferred from its context.

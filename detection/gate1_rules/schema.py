@@ -18,6 +18,7 @@ class Rule:
     expected: str = ''
 
 
+# 根据令牌模式及元数据构建规则对象。
 def token(id, provider, pattern, example, *, suspected=False, validator=None):
     # ASCII 边界允许凭证紧邻中文，禁止从更长的 token 中截出合法前缀。
     return Rule(id, provider, r'(?<![A-Za-z0-9_./+\-])(?:' + pattern + r')(?![A-Za-z0-9_./+\-=])',
@@ -26,6 +27,7 @@ def token(id, provider, pattern, example, *, suspected=False, validator=None):
                 example=example, expected=example)
 
 
+# 构建用于检测敏感字段赋值的规则对象。
 def assignment(id, provider, field, value, example, expected):
     import re
     return Rule(id, provider,

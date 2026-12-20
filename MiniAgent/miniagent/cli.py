@@ -1,3 +1,4 @@
+# 交互式命令行入口，负责命令补全、会话选择和 Agent 调用。
 import argparse
 from pathlib import Path
 

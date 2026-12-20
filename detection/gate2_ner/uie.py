@@ -28,6 +28,7 @@ class UIEModel:
     Reuse this instance across detection calls to keep its predictor loaded.
     """
 
+    # 加载指定设备上的本地 UIE 模型和分词器。
     def __init__(
         self, *, device: str = "auto", batch_size: int = 1,
         model: UIEModelName | None = None,
@@ -81,6 +82,7 @@ class UIEModel:
                 self._workspace.cleanup()
             raise
 
+    # 对输入文本和抽取提示执行模型推理，返回实体候选。
     def predict(
         self, texts: Sequence[str], *, prompts: Sequence[str] | None = None
     ) -> list[list[Candidate]]:

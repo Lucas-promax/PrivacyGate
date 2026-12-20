@@ -48,6 +48,7 @@ MAPPING_MODES = {"request": "单次请求（内存）", "session": "跨请求会
                  "persistent": "跨请求会话（SQLite 加密）"}
 
 
+# 创建带指定样式的文本标签。
 def label(value, role="", *, wrap=False):
     widget = QLabel(value)
     widget.setTextFormat(Qt.TextFormat.PlainText)
@@ -56,6 +57,7 @@ def label(value, role="", *, wrap=False):
     return widget
 
 
+# 创建统一样式的操作按钮。
 def button(value, action, role="secondary"):
     widget = QPushButton(value)
     widget.setObjectName(role)
@@ -64,6 +66,7 @@ def button(value, action, role="secondary"):
     return widget
 
 
+# 创建横向排列的控件布局。
 def row(layout, *widgets):
     line = QHBoxLayout()
     for widget in widgets:
@@ -71,6 +74,7 @@ def row(layout, *widgets):
     layout.addLayout(line)
 
 
+# 创建采用统一样式的页面卡片。
 def card(title=None, *, role="card"):
     frame = QFrame()
     frame.setObjectName(role)
@@ -82,6 +86,7 @@ def card(title=None, *, role="card"):
     return frame, layout
 
 
+# 创建标准页面容器及布局。
 def page(title, subtitle):
     content = QWidget()
     content.setObjectName("page")
@@ -113,6 +118,7 @@ class PageViewport(QScrollArea):
         body.addStretch()
         self.setWidget(wrapper)
 
+    # 根据可视区域尺寸更新内容布局。
     def resizeEvent(self, event):
         super().resizeEvent(event)
         width = self.viewport().width()
@@ -123,6 +129,7 @@ class PageViewport(QScrollArea):
 
 
 class SelectBox(ChoiceBox):
+    # 绘制下拉选择控件。
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
@@ -130,6 +137,7 @@ class SelectBox(ChoiceBox):
         draw_icon(painter, "chevron", QRectF(self.width() - 24, (self.height() - 16) / 2, 16, 16), colour)
 
 
+# 创建用于输入或展示多行文本的编辑器。
 def editor(placeholder="", *, readonly=False, height=110):
     widget = QPlainTextEdit()
     widget.setReadOnly(readonly)
@@ -143,19 +151,23 @@ class TableHeader(QHeaderView):
     def __init__(self, parent):
         super().__init__(Qt.Orientation.Horizontal, parent)
 
+    # 获取表头所使用的字体。
     def heading_font(self):
         font = self.font()
         font.setWeight(QFont.Weight.DemiBold)
         return font
 
+    # 获取指定列的表头文本。
     def heading(self, section):
         model = self.model()
         return str(model.headerData(section, self.orientation(), Qt.ItemDataRole.DisplayRole) or "") if model else ""
 
+    # 计算表头列的所需尺寸。
     def sectionSizeFromContents(self, section):
         metrics = QFontMetrics(self.heading_font())
         return QSize(metrics.horizontalAdvance(self.heading(section)) + 28, max(44, metrics.height() + 20))
 
+    # 绘制指定表头区域。
     def paintSection(self, painter, rect, section):
         dark = self.window().property("privacygateDark")
         painter.save()
@@ -168,6 +180,7 @@ class TableHeader(QHeaderView):
         painter.restore()
 
 
+# 创建配置好的数据表格。
 def table(columns, *, stretch=0):
     widget = QTableWidget(0, len(columns))
     header = TableHeader(widget)
@@ -187,6 +200,7 @@ def table(columns, *, stretch=0):
     return widget
 
 
+# 将给定数据行填入表格。
 def fill_table(widget, rows):
     content = tuple(tuple(str(value) for value in row) for row in rows)
     if content == getattr(widget, "_privacygate_rows", None):
@@ -207,16 +221,19 @@ def fill_table(widget, rows):
         widget.blockSignals(signals_were_blocked)
 
 
+# 将时间戳转换为本地日期时间文本。
 def date_time(timestamp):
     if timestamp is None:
         return "—"
     return datetime.fromtimestamp(timestamp).strftime("%m-%d %H:%M:%S")
 
 
+# 将检测命中统计转换为展示文本。
 def hit_summary(hits):
     return " / ".join(str(hits.get(gate, 0)) for gate in ("gate1", "gate2", "gate3"))
 
 
+# 根据当前主题生成应用样式表。
 def stylesheet(dark=False, scale=1.0):
     if dark:
         bg, sidebar, surface, hover = "#191827", "#201e30", "#232239", "#302d48"

@@ -18,6 +18,7 @@ class _ChatClient(Protocol):
 
 
 class AdversarialRedactor:
+    # 初始化语义分析与改写使用的模型客户端。
     def __init__(
         self, client: _ChatClient, *, analysis_tokens: int = 512, rewrite_tokens: int = 2048,
         rewrite_guidance: str = "", skip_unchanged: bool = False,
@@ -34,6 +35,7 @@ class AdversarialRedactor:
         self._placeholder_pattern = placeholder_pattern
         self._skip_unchanged = skip_unchanged
 
+    # 根据隐私策略分析原文，返回检测到的隐私线索。
     def analyze(self, text: str, policies: Sequence[str], *, iteration: int = 1) -> str:
         try:
             return self._client.complete(
@@ -44,6 +46,7 @@ class AdversarialRedactor:
         except ChatCompletionError as error:
             raise RedactionError(f"AR round {iteration} analysis failed: {error}") from None
 
+    # 根据隐私线索生成改写文本并校验占位符。
     def rewrite(self, text: str, findings: str, *, iteration: int = 1) -> str:
         pattern = self._placeholder_pattern
         tokens = pattern.findall(text) if pattern else []
@@ -86,6 +89,7 @@ class AdversarialRedactor:
             raise RedactionError(f"AR round {iteration} rewrite must return a single text field")
         return result["text"]
 
+    # 按指定轮数执行语义分析及改写，返回最终脱敏文本。
     def redact(self, text: str, policies: str | Sequence[str], *, iterations: int = 1) -> str:
         """Return the final rewrite. Each round analyzes the previous round's text."""
         if not isinstance(text, str):

@@ -37,23 +37,28 @@ class DesktopGateway(QObject):
         self.timer = QTimer(self, interval=1200)
         self.timer.timeout.connect(self.probe)
 
+    # 返回当前网关的访问地址。
     @property
     def endpoint(self):
         return self.origin + "/v1"
 
+    # 判断网关子进程是否由当前桌面端启动。
     @property
     def owns_process(self):
         return self.process.state() != QProcess.ProcessState.NotRunning
 
+    # 更新服务状态并发送状态变更信号。
     def set_state(self, state, detail=""):
         if (state, detail) != (self.state, self.detail):
             self.state, self.detail = state, detail
             self.state_changed.emit(state)
 
+    # 开始连接或启动本地网关。
     def begin(self):
         self.timer.start()
         self.probe()
 
+    # 发起异步 HTTP 请求并将响应交给回调。
     def request(self, method, path, callback, *, body=None, token=None, timeout=15000):
         request = QNetworkRequest(QUrl(self.origin + path))
         request.setTransferTimeout(timeout)
@@ -79,12 +84,14 @@ class DesktopGateway(QObject):
 
         reply.finished.connect(finished)
 
+    # 探测本地网关服务状态。
     def probe(self):
         if self.probing or self.state == "stopping":
             return
         self.probing = True
         self.request("GET", "/health", self.health, timeout=900)
 
+    # 处理网关健康检查结果。
     def health(self, status, payload, service):
         self.probing = False
         if self.state == "stopping":
@@ -105,6 +112,7 @@ class DesktopGateway(QObject):
         elif self.state != "failed":
             self.set_state("offline")
 
+    # 启动本地网关子进程。
     def launch(self):
         if self.owns_process or self.args.connect_only:
             self.probe()
@@ -119,15 +127,18 @@ class DesktopGateway(QObject):
         self.set_state("starting")
         self.process.start(sys.executable, arguments)
 
+    # 停止由桌面端管理的网关进程。
     def stop(self):
         if self.owns_process:
             self.set_state("stopping")
             self.process.terminate()
 
+    # 读取网关子进程的输出。
     def read_output(self):
         output = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
         self.last_output = (self.last_output + output)[-4000:]
 
+    # 处理网关进程结束事件。
     def process_finished(self, *_):
         self.read_output()
         if self.state == "stopping":
@@ -136,6 +147,7 @@ class DesktopGateway(QObject):
             self.set_state("failed", self.last_output.strip() or "网关进程已退出。")
         self.probe()
 
+    # 处理进程启动或运行错误。
     def process_error(self, error):
         if error == QProcess.ProcessError.FailedToStart:
             self.set_state("failed", self.process.errorString())

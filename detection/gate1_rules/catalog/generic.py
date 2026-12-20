@@ -9,6 +9,7 @@ BARE = r'''(?P<bare>(?:\$\{[^}\r\n]{1,256}\}|[^\s,;#}\]\)"'`，。；]){1,4096})
 PREFIX = r'(?<![A-Za-z0-9_])(?P<field>' + FIELD + r''')["']?(?:\])?(?:\[[0-9]{0,6}\])?[ \t]*'''
 
 
+# 构造通用敏感字段检测规则。
 def generic(id, pattern, example, expected, *, group='value', validator=None, entity='CREDENTIAL'):
     return Rule(id, entity, pattern, 'suspected', .65, group, re.IGNORECASE,
                 '敏感上下文或结构候选，需要后续审核', 'generic', validator, example, expected)

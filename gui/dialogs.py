@@ -12,6 +12,7 @@ from .semantic import SelectionDialog, SemanticPicker, item_name
 from .widgets import LEVELS, MODES, SelectBox, button, editor, label
 
 
+# 构建表单文本输入控件。
 def edit(placeholder="", text="", *, secret=False):
     field = QLineEdit(text)
     field.setPlaceholderText(placeholder)
@@ -66,6 +67,7 @@ class AuthDialog(QDialog):
         self.change_mode()
         self.username.setFocus()
 
+    # 切换密码输入的可见状态。
     def toggle_password(self):
         visible = self.password.echoMode() == QLineEdit.EchoMode.Normal
         mode = QLineEdit.EchoMode.Password if visible else QLineEdit.EchoMode.Normal
@@ -73,6 +75,7 @@ class AuthDialog(QDialog):
             field.setEchoMode(mode)
         self.visibility.setText("显示密码" if visible else "隐藏密码")
 
+    # 切换登录或注册表单状态。
     def change_mode(self):
         registering = self.mode.currentIndex() == 1
         self.heading.setText("创建 PrivacyGate 账号" if registering else "登录 PrivacyGate")
@@ -81,6 +84,7 @@ class AuthDialog(QDialog):
         self.submit.setText("注册并登录" if registering else "登录")
         self.error.clear()
 
+    # 校验输入并提交账号认证请求。
     def authenticate(self):
         registering = self.mode.currentIndex() == 1
         username, password = self.username.text().strip(), self.password.text()
@@ -101,6 +105,7 @@ class AuthDialog(QDialog):
         if self.controls.isEnabled():
             super().reject()
 
+    # 根据认证响应更新对话框状态。
     def finished_auth(self, error):
         self.controls.setEnabled(True)
         if error == "initial_password":
@@ -147,6 +152,7 @@ class PasswordDialog(QDialog):
         self.save = button("保存新密码", self.submit, "primary")
         box.addWidget(self.save)
 
+    # 提交账号密码修改请求。
     def submit(self):
         old, new = self.current.text(), self.new.text()
         if not old or len(new) < 8 or old == new:
@@ -241,9 +247,11 @@ class RouteDialog(QDialog):
         self.level.currentIndexChanged.connect(self.update_level)
         self.update_level()
 
+    # 记录用户修改路由超时设置的状态。
     def mark_timeout_changed(self):
         self.timeout_changed = True
 
+    # 根据检测等级刷新表单选项。
     def update_level(self):
         enabled = self.level.currentData() == 3
         self.policy_row.setVisible(enabled)
@@ -252,6 +260,7 @@ class RouteDialog(QDialog):
                                     if self.semantic_refs else
                                     "沿用原有规则" if self.route.get("policies") else "请先选择规则")
 
+    # 打开语义规则选择对话框。
     def select_rules(self):
         dialog = SelectionDialog(self, self.app.semantic_library, self.semantic_refs)
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -263,6 +272,7 @@ class RouteDialog(QDialog):
         if self.controls.isEnabled():
             super().reject()
 
+    # 收集并校验路由表单数据。
     def collect(self):
         alias, url, model = self.alias.text().strip(), self.url.text().strip(), self.model.text().strip()
         level, mode = self.level.currentData(), self.mode.currentData()
@@ -351,10 +361,12 @@ class PolicyDialog(QDialog):
         if self.controls.isEnabled():
             super().reject()
 
+    # 打开语义规则库管理界面。
     def open_library(self):
         self.reject()
         self.app.navigate("semantic")
 
+    # 收集并保存当前隐私策略设置。
     def save(self):
         fields = {"level": self.level, "mode": self.mode.currentData()}
         if self.level == 3:

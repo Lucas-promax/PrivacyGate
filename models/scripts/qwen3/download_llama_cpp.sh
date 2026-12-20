@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 下载并校验固定版本的 llama.cpp 与 CUDA 运行库，安装到项目运行时目录。
 set -euo pipefail
 
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
@@ -30,10 +31,12 @@ if [[ -e "$runtime_dir" || -L "$runtime_dir" ]]; then
     exit 1
 fi
 
+# 接收文件路径和预期 SHA-256 值，返回校验命令的退出状态。
 verify() {
     printf '%s  %s\n' "$2" "$1" | sha256sum --check --status
 }
 
+# 接收归档文件名和校验值，支持续传并在校验成功后保存到下载目录。
 download_archive() {
     local name=$1 checksum=$2 archive partial
     archive="$download_dir/$name"

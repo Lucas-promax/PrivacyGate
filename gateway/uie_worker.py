@@ -14,6 +14,7 @@ from .errors import GatewayError, invalid
 from .http_json import install_errors, read_json
 
 
+# 根据本地模型配置创建 UIE 实体检测 HTTP 服务。
 def create_worker(device: str, model: str):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -45,6 +46,7 @@ def create_worker(device: str, model: str):
     return app
 
 
+# 解析启动参数并运行 UIE 服务。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8788)

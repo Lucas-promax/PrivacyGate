@@ -1,4 +1,5 @@
 """Gate2 results use half-open character offsets in the original text."""
+# 定义模型实体候选、检测结果和实体预测接口，区间采用原文字符偏移。
 
 from dataclasses import dataclass
 from typing import Protocol, Sequence

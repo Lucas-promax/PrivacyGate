@@ -53,6 +53,7 @@ class ModelDialog(QDialog):
         self.url.textEdited.connect(lambda _: self.key.clear())
         self.load()
 
+    # 将选定模型配置加载到编辑表单。
     def load(self):
         name = self.select.currentData()
         config = self.models.get(name, {})
@@ -66,6 +67,7 @@ class ModelDialog(QDialog):
         self.default.setChecked(not self.models or self.settings["default_model"] == name)
         self.remove.setEnabled(bool(name) and len(self.models) > 1)
 
+    # 删除选中的模型配置。
     def delete(self):
         if QMessageBox.question(self, "删除模型", "删除这条本地模型配置？已有会话保留。") != QMessageBox.Yes:
             return
@@ -74,6 +76,7 @@ class ModelDialog(QDialog):
             self.settings["default_model"] = next(iter(self.models))
         self.commit("")
 
+    # 收集并校验表单中的模型参数。
     def save(self):
         name = self.alias.text().strip()
         try:
@@ -99,6 +102,7 @@ class ModelDialog(QDialog):
             self.settings["default_model"] = name
         self.commit(name)
 
+    # 提交当前模型配置修改。
     def commit(self, alias):
         try:
             save_settings(self.settings)

@@ -15,6 +15,7 @@ from .widgets import button, card, editor, label, page
 SEMANTIC_PATH = "/account/semantic"
 
 
+# 获取语义规则或规则组的展示名称。
 def item_name(library, key):
     for kind in ("rules", "groups"):
         if key in library[kind]:
@@ -46,10 +47,12 @@ class SemanticPicker(QListWidget):
             row.setCheckState(Qt.CheckState.Checked if key in selected else Qt.CheckState.Unchecked)
             self.addItem(row)
 
+    # 返回当前选中的规则引用。
     def checked(self):
         return [self.item(row).data(Qt.ItemDataRole.UserRole) for row in range(self.count())
                 if self.item(row).checkState() == Qt.CheckState.Checked]
 
+    # 调整所选规则的执行顺序。
     def move_current(self, delta):
         row = self.currentRow()
         if row >= 0 and 0 <= row + delta < self.count():
@@ -57,6 +60,7 @@ class SemanticPicker(QListWidget):
             self.setCurrentRow(row + delta)
 
 
+# 构建规则编辑对话框的操作按钮。
 def dialog_buttons(save_text, save, cancel):
     controls = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
     save_button = controls.button(QDialogButtonBox.StandardButton.Save)
@@ -85,6 +89,7 @@ class SelectionDialog(QDialog):
         layout.addWidget(self.error)
         layout.addWidget(dialog_buttons("确认选择", self.choose, self.reject))
 
+    # 返回用户确认选择的规则引用。
     def choose(self):
         selected = self.picker.checked()
         if not selected:
@@ -136,6 +141,7 @@ class EntryDialog(QDialog):
         if self.controls.isEnabled():
             super().reject()
 
+    # 收集并提交语义规则或规则组表单数据。
     def save(self):
         name = self.name.text().strip()
         group = self.kind == "groups"
@@ -167,6 +173,7 @@ class SemanticPage:
         self.tabs.addTab(self.make_tab("groups", "规则组"), "规则组")
         layout.addWidget(self.tabs, 1)
 
+    # 构建规则库中指定类别的列表页。
     def make_tab(self, kind, title):
         pane = QWidget()
         layout = QVBoxLayout(pane)
@@ -204,11 +211,13 @@ class SemanticPage:
         self.show_entry(kind)
         return pane
 
+    # 获取当前选中的规则条目。
     def selected(self, kind):
         listing = self.panels[kind][0]
         item = listing.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
+    # 使用新的规则库数据刷新页面。
     def update(self):
         for kind, (listing, _, _, _, _, add) in self.panels.items():
             previous = self.selected(kind)
@@ -227,6 +236,7 @@ class SemanticPage:
             add.setEnabled(kind == "rules" or bool(self.app.semantic_library["rules"]))
             self.show_entry(kind)
 
+    # 展示选中规则条目的详情。
     def show_entry(self, kind):
         _, heading, detail, edit, remove, _ = self.panels[kind]
         key = self.selected(kind)
@@ -243,12 +253,14 @@ class SemanticPage:
             for index, rule in enumerate(entry["rule_ids"], 1)
         ))
 
+    # 打开语义规则编辑窗口。
     def edit(self, kind, key=None):
         dialog = EntryDialog(self.app, kind, key, self.app.semantic_library[kind].get(key, {}))
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.app.notice("语义规则库已更新。")
         dialog.deleteLater()
 
+    # 删除选中的语义规则或规则组。
     def delete(self, kind):
         key = self.selected(kind)
         if not key:

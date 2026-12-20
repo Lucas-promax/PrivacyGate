@@ -35,6 +35,7 @@ class Span:
     entity_type: str = "pii"
 
 
+# 校验字符区间并合并重叠命中，返回统一的敏感区间列表。
 def merge_spans(spans: list[Span], text_length: int) -> list[Span]:
     merged: list[Span] = []
     for span in sorted(spans, key=lambda item: (item.start, item.end)):
@@ -49,6 +50,7 @@ def merge_spans(spans: list[Span], text_length: int) -> list[Span]:
     return merged
 
 
+# 根据错误类型构造可返回给客户端的隐私处理异常。
 def privacy_error(code: str = "detector_unavailable") -> GatewayError:
     if code == "unsafe_content":
         return GatewayError(422, code, "Sensitive content cannot be safely changed in this field.")
@@ -60,6 +62,7 @@ class RemoteNER:
         self.client = client
         self.settings = settings
 
+    # 将文本交给本地 NER 服务，返回原文中的实体区间。
     def detect(self, text: str) -> list[Span]:
         response = self.client.post(
             self.settings.url.rstrip("/") + "/detect", json={"text": text},
@@ -78,6 +81,7 @@ class PrivacyEngine:
         self.ner = ner
         self.redactor = redactor
 
+    # 根据检测器配置构造三层隐私检测引擎。
     @classmethod
     def configured(cls, client, gate2: Gate2Settings, gate3: Gate3Settings):
         redactor = AdversarialRedactor(
@@ -89,6 +93,7 @@ class PrivacyEngine:
         )
         return cls(RuleDetector(), RemoteNER(client, gate2), redactor)
 
+    # 对文本运行规则和可选实体检测，统计命中并返回合并区间。
     def spans(self, text: str, route: Route, counts: Counter, *, structural: bool = False,
               report=None, phase="detect") -> list[Span]:
         if not text.strip():
@@ -140,6 +145,7 @@ class PrivacyEngine:
                 step["error"] = "detector_error"
             raise privacy_error() from None
 
+    # 根据路由的语义规则分析文本，返回语义隐私线索。
     def analyze(self, text: str, route: Route) -> str | None:
         try:
             with measure("gate3"):
@@ -150,6 +156,7 @@ class PrivacyEngine:
             raise privacy_error("invalid_analysis")
         return None if findings.strip().casefold() == "- none" else findings
 
+    # 根据分析结果执行语义改写，并验证改写结果。
     def redact(self, text: str, findings: str, route: Route, *, diagnostics=None) -> str:
         if diagnostics is not None:
             diagnostics.update(candidate=None, result="model_error", hits={})
@@ -199,6 +206,7 @@ class PrivacyContext:
         self.trace = trace
         self.rewrite_diagnostics = rewrite_diagnostics
 
+    # 为敏感值生成占位符，并维护本次请求的映射信息。
     def _token(self, value: str, restorable: bool, entity_type: str) -> str:
         if value not in self.tokens:
             self.tokens[value] = f"[PG_{self.prefix}_{len(self.tokens) + 1}]"
@@ -214,6 +222,7 @@ class PrivacyContext:
             self.trace.tokens[token] = entity_type
         return token
 
+    # 按敏感区间替换原文，返回脱敏后的字符串。
     def _mask(self, text: str, spans: list[Span], *, outgoing: bool) -> str:
         parts = []
         cursor = 0
@@ -226,6 +235,7 @@ class PrivacyContext:
             cursor = span.end
         return "".join((*parts, text[cursor:]))
 
+    # 递归分析结构化数据中的字符串，返回与输入结构对应的语义检测结果。
     def _semantic_plan(self, value):
         if isinstance(value, str):
             return self._analyze(value, "tool_output")
@@ -235,6 +245,7 @@ class PrivacyContext:
             return {key: self._semantic_plan(item) for key, item in value.items()}
         return None
 
+    # 分析非空文本中的语义隐私线索，并更新命中计数及调试记录。
     def _analyze(self, text: str, kind: str) -> str | None:
         findings = self.engine.analyze(text, self.route) if text.strip() else None
         self.counts["gate3"] += int(findings is not None)
@@ -242,11 +253,13 @@ class PrivacyContext:
             self.trace.hit("gate3", f"outgoing/{kind}", findings)
         return findings
 
+    # 将检测命中记录到调试跟踪中。
     def _report_spans(self, text, field, gate, spans):
         for span in spans:
             self.trace.hit(gate, field, text[span.start:span.end], span.entity_type, span.restorable,
                            offset=(span.start, span.end))
 
+    # 检查指定类型字段中的敏感区间。
     def _detect(self, text, kind, outgoing):
         field = f"{'outgoing' if outgoing else 'incoming'}/{kind}"
         options = {"structural": kind == "metadata", "phase": "metadata" if kind == "metadata" else "detect"}
@@ -261,6 +274,7 @@ class PrivacyContext:
             spans = merge_spans(spans + known, len(text))
         return spans
 
+    # 递归处理结构化数据中的字符串值。
     def _structured_values(self, value, plan, *, outgoing: bool):
         if isinstance(value, str):
             return self.transform(value, "user", outgoing=outgoing, findings=plan)
@@ -275,6 +289,7 @@ class PrivacyContext:
                     for key, item in value.items()}
         return value
 
+    # 对语义分析结果中的已知敏感值进行替换。
     def _mask_findings(self, findings: str):
         for original in sorted(self.tokens, key=len, reverse=True):
             findings = findings.replace(original, self.tokens[original])
@@ -283,6 +298,7 @@ class PrivacyContext:
             findings = findings[:span.start] + "[REDACTED]" + findings[span.end:]
         return findings
 
+    # 查找文本中已经建立映射的敏感值位置。
     def _known_spans(self, text: str) -> list[Span]:
         # Earlier messages may have identified a value that a later field repeats without its original context.
         placeholders = [match.span() for match in TOKEN.finditer(text)]
@@ -294,6 +310,7 @@ class PrivacyContext:
                     spans.append(Span(start, end, token in self.restore_values, self.entity_types.get(token, "pii")))
         return spans
 
+    # 检查工具名称及 JSON 参数，返回可以安全传递的参数字符串。
     def tool_arguments(self, name, raw, *, outgoing):
         # Only opted-in file text can be substituted. A path, shell command or
         # unknown schema must never acquire a new meaning during restoration.
@@ -324,6 +341,7 @@ class PrivacyContext:
                 args[field] = self.restore(value)
         return json.dumps(args, ensure_ascii=False)
 
+    # 递归检查解码后的工具参数内容。
     def _check_arguments(self, value, *, outgoing: bool):
         if isinstance(value, str):
             if self._reject_marker(value, outgoing):
@@ -342,12 +360,14 @@ class PrivacyContext:
                 self._check_arguments(key, outgoing=outgoing)
                 self._check_arguments(item, outgoing=outgoing)
 
+    # 检查字段中不允许传递的占位符标记。
     def _reject_marker(self, text, outgoing):
         marker = None if outgoing else (PLACEHOLDER_MARKER.search(text) or TOOL_MARKER.search(text))
         if marker and self.trace:
             self.trace.hit("placeholder", "incoming/tool_arguments", marker[0])
         return marker is not None
 
+    # 按字段类型和传输方向执行检测、阻断或脱敏，返回处理后的文本。
     def transform(self, text: str, kind: str, *, outgoing: bool, findings=UNPLANNED) -> str:
         structure = None
         if kind == "tool_output":
@@ -396,6 +416,7 @@ class PrivacyContext:
                                       diagnostics=self.rewrite_diagnostics)
         return text
 
+    # 根据本地映射还原文本中的可恢复占位符。
     def restore(self, text: str) -> str:
         if not self.route.restore_pii:
             return text
@@ -409,6 +430,7 @@ class PrivacyContext:
         return TOKEN.sub(replace, text)
 
 
+# 递归比较 JSON 数据结构，允许字符串值改变并检查其余结构和值。
 def same_shape(before, after) -> bool:
     if type(before) is not type(after):
         return False

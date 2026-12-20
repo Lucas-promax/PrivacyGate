@@ -28,6 +28,7 @@ EMAIL_ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~\-]"
 DNS_LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
 
 
+# 构造带个人信息类型及校验条件的规则。
 def pii(rule_id, entity_type, pattern, example, expected, reason, *, validator=None, suspected=False):
     return Rule(rule_id, entity_type, pattern, 'suspected' if suspected else 'match',
                 .65 if suspected else .9, 'value', re.IGNORECASE, reason, 'pii',

@@ -11,17 +11,20 @@ _BATCH_WINDOWS = 1
 
 
 class NERDetector:
+    # 接收实体模型和最低置信度阈值，初始化检测器。
     def __init__(self, model: EntityModel, *, min_confidence: float = 0.5):
         if not 0 <= min_confidence <= 1:
             raise ValueError("min_confidence must be between 0 and 1")
         self._model = model
         self._min_confidence = min_confidence
 
+    # 对单条文本执行实体检测，返回原文中的实体区间。
     def detect(
         self, text: str, *, extra_prompt_types: Mapping[str, str] | None = None
     ) -> list[Finding]:
         return self.detect_batch([text], extra_prompt_types=extra_prompt_types)[0]
 
+    # 批量检测文本，返回与输入顺序对应的命中列表。
     def detect_batch(
         self, texts: Sequence[str], *, extra_prompt_types: Mapping[str, str] | None = None
     ) -> list[list[Finding]]:
@@ -50,6 +53,7 @@ class NERDetector:
             self._collect(windows, findings, prompt_types, extra_prompts)
         return [[by_span[key] for key in sorted(by_span)] for by_span in findings]
 
+    # 将窗口内预测区间换算为原文区间并汇总结果。
     def _collect(self, windows, findings, prompt_types, prompts):
         texts = [window for _, _, window in windows]
         predictions = self._model.predict(texts, prompts=prompts) if prompts else self._model.predict(texts)

@@ -23,10 +23,12 @@ TABLES = {
 }
 
 
+# 将数据序列化为 UTF-8 JSON 字节串。
 def encode(data):
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
 
 
+# 读取用于导出的审计与会话摘要。
 def history(db):
     # Read-only reporting. Imported JSON is never treated as an authoritative audit log.
     result = {"audit": [], "sessions": []}
@@ -37,6 +39,7 @@ def history(db):
     return result
 
 
+# 收集账号私有数据库中的指定表数据。
 def snapshot(db, profile):
     tables = {}
     used = {r.credential_id for r in profile.routes.values() if r.credential_id}
@@ -53,6 +56,7 @@ def snapshot(db, profile):
     return tables
 
 
+# 将已验证的快照数据写入目标数据库。
 def merge_snapshot(db, tables):
     # SQL identifiers come exclusively from the local schema. Never execute imported SQL.
     for name, columns in TABLES.items():
@@ -72,6 +76,7 @@ class Persistence:
         self.store = accounts.profiles
         self.vault = accounts.vault
 
+    # 根据导出模式生成账号配置或本地快照数据。
     def export(self, key, *, backup=False):
         with self.store._lock:
             profile = self.store.get(key, active=True)
@@ -97,6 +102,7 @@ class Persistence:
                 raise invalid("文件超过 32 MiB，请缩短审计保留期或使用 SQLite 快照。")
             return data
 
+    # 解析并验证待恢复的导入数据。
     def _decode(self, key, data, before):
         if not isinstance(data, dict):
             raise ValueError
@@ -135,6 +141,7 @@ class Persistence:
         avatar = self.store.validate_avatar(data["avatar"])
         return after, avatar, data.get("tables")
 
+    # 校验导入内容并恢复账号配置及允许恢复的数据。
     def restore(self, key, body):
         if (not isinstance(body, dict) or body.keys() != {"config_version", "data"}
                 or type(body["config_version"]) is not int):

@@ -23,9 +23,11 @@ class ChoiceBox(QComboBox):
         self.model().rowsAboutToBeRemoved.connect(self.hidePopup)
         self._open = False
 
+    # 返回用于显示选项的控件。
     def view(self):
         return self._list
 
+    # 提交当前选择并更新选项状态。
     def _pick(self, index):
         if not self._open or not index.isValid() or not (
                 index.flags() & Qt.ItemIsEnabled and index.flags() & Qt.ItemIsSelectable):
@@ -49,6 +51,7 @@ class ChoiceBox(QComboBox):
     def wheelEvent(self, event):
         event.ignore()
 
+    # 显示窗口内的下拉选项。
     def showPopup(self):
         if self._open or not self.count() or not self.isEnabled():
             return
@@ -69,6 +72,7 @@ class ChoiceBox(QComboBox):
         menu.setFocus(Qt.PopupFocusReason)
         QApplication.instance().installEventFilter(self)
 
+    # 根据控件位置调整下拉面板布局。
     def _position(self):
         window = self.window()
         menu = self._list
@@ -87,6 +91,7 @@ class ChoiceBox(QComboBox):
         y = above-height if upwards else anchor.y()+self.height()+gap
         menu.setGeometry(x, y, width, height)
 
+    # 隐藏当前下拉选项面板。
     def hidePopup(self):
         if not self._open:
             return
@@ -97,6 +102,7 @@ class ChoiceBox(QComboBox):
         self.setFocus(Qt.PopupFocusReason)
         self.update()
 
+    # 处理与选项面板有关的交互事件。
     def eventFilter(self, watched, event):
         if not self._open:
             return False

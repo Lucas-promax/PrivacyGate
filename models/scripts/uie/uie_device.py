@@ -4,6 +4,7 @@ import sys
 import paddle
 
 
+# 根据设备参数和运行环境选择 UIE 推理设备。
 def select_device(requested):
     if requested == "cpu":
         paddle.set_device("cpu")

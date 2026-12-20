@@ -23,10 +23,12 @@ from .widgets import (
 )
 
 
+# 构造指定路由对应的网关管理接口路径。
 def route_path(alias):
     return "/account/routes/" + quote(alias, safe="")
 
 
+# 获取当前激活的上游路由信息。
 def active_route(app):
     return next((route for route in app.routes if route["alias"] == app.active_route), None)
 
@@ -120,6 +122,7 @@ class Overview:
         layout.addWidget(setup)
         layout.addStretch()
 
+    # 重新检查本地检测资源。
     def recheck_resources(self):
         self.recheck.setEnabled(False)
         self.recheck.setText("检查中…")
@@ -135,6 +138,7 @@ class Overview:
                 self.recheck.setEnabled(True)
         QTimer.singleShot(160, self.recheck, finish)
 
+    # 更新本地模型资源检查结果。
     def check_resources(self):
         local = not getattr(self.app.gateway.args, "manual_detectors", False)
         issues = check_resources(local_models=local, desktop=True)
@@ -143,6 +147,7 @@ class Overview:
         self.resource_details.setText("\n\n".join(issues))
         self.resource_details.setVisible(bool(issues))
 
+    # 根据当前账号配置刷新网关概览。
     def update(self):
         status = self.app.gateway.state
         self.state.setText({
@@ -188,6 +193,7 @@ class Overview:
         self.routes.setEnabled(can_configure)
         self.account.setEnabled(self.app.gateway.state in {"local", "attached"})
 
+    # 切换网关服务运行状态。
     def toggle_service(self):
         gateway = self.app.gateway
         if gateway.owns_process:
@@ -197,17 +203,20 @@ class Overview:
         else:
             gateway.launch()
 
+    # 编辑当前激活的路由配置。
     def edit_active(self):
         route = active_route(self.app)
         if route:
             self.edit_policy(route, route["level"])
 
+    # 打开当前路由的隐私策略设置。
     def edit_policy(self, route, level):
         dialog = PolicyDialog(self.app, route, level)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.app.reload_routes("隐私策略已更新。")
         dialog.deleteLater()
 
+    # 修改当前路由的检测等级。
     def change_level(self, level):
         route = active_route(self.app)
         self.update()
@@ -219,6 +228,7 @@ class Overview:
             self.app.request("PUT", route_path(route["alias"]), body={"level": level},
                              callback=lambda _: self.app.reload_routes("隐私策略已更新。"))
 
+    # 请求预热所需的本地检测模型。
     def warm_up(self):
         self.app.warming = True
         self.update()
@@ -251,6 +261,7 @@ class Routes:
         layout.addLayout(self.listing)
         layout.addStretch()
 
+    # 使用服务端路由数据刷新列表。
     def update(self):
         while self.listing.count():
             widget = self.listing.takeAt(0).widget()
@@ -280,16 +291,19 @@ class Routes:
             box.addWidget(label(f"{LEVELS[route['level']][0]}  ·  {MODES[route['mode']]}  ·  {key}", "muted", wrap=True))
             self.listing.addWidget(frame)
 
+    # 打开指定路由的编辑对话框。
     def edit_route(self, route=None):
         dialog = RouteDialog(self.app, route)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.app.reload_routes("上游路由已保存。")
         dialog.deleteLater()
 
+    # 将选中路由设置为当前路由。
     def activate(self, alias):
         self.app.request("POST", "/account/active-route", body={"alias": alias},
                          callback=lambda _: self.app.reload_routes(f"当前上游已切换为 {alias}。"))
 
+    # 删除选中的上游路由。
     def remove(self, alias):
         answer = QMessageBox.question(self.app, "移除上游", f"确认移除 {alias} 和该路由保存的 Key？")
         if answer == QMessageBox.StandardButton.Yes:
@@ -389,12 +403,14 @@ class Account:
         box.addWidget(self.table, 1)
         layout.addWidget(tokens, 1)
 
+    # 打开密码修改对话框。
     def password(self):
         dialog = PasswordDialog(self.app)
         if dialog.exec() == QDialog.Accepted:
             self.app.notice("密码已修改，其他管理端已注销。")
         dialog.deleteLater()
 
+    # 清理账号页面中的私有数据。
     def clear(self):
         self.items = []
         self.avatar_busy = False
@@ -411,9 +427,11 @@ class Account:
         fill_table(self.table, [])
         self.revoke.setEnabled(False)
 
+    # 进入账号页面并加载资料。
     def enter(self):
         self.refresh()
 
+    # 刷新当前账号相关信息。
     def refresh(self):
         if not self.app.can_manage:
             return
@@ -422,9 +440,11 @@ class Account:
         self.app.request("GET", path, callback=self.show_profile)
         self.refresh_tokens()
 
+    # 重新获取客户端接入令牌列表。
     def refresh_tokens(self):
         self.app.request("GET", "/account/tokens", callback=self.show_tokens)
 
+    # 更新账号基本信息的展示。
     def show_profile(self, profile):
         self.profile_version = profile["config_version"]
         for gate, choice in self.detector_boxes.items():
@@ -442,6 +462,7 @@ class Account:
         self.gate3_failure.setEnabled(True)
         self.save_gate3.setEnabled(True)
 
+    # 保存 Gate 3 失败时的处理策略。
     def save_gate3_failure(self):
         policy = self.gate3_failure.currentData()
         if policy == "continue" and self.saved_failure != policy:
@@ -468,6 +489,7 @@ class Account:
                                              "config_version": self.profile_version},
                          callback=saved, settled=lambda: self.save_gate3.setEnabled(True))
 
+    # 更新账号头像展示。
     def show_avatar(self):
         username = self.app.identity["username"] if self.app.identity else ""
         self.photo.set_avatar(username, self.app.avatar)
@@ -476,6 +498,7 @@ class Account:
         self.upload.setEnabled(changeable)
         self.reset.setEnabled(changeable and not self.app.avatar.isNull())
 
+    # 选择本地头像文件。
     def choose_avatar(self):
         file, _ = QFileDialog.getOpenFileName(self.app, "选择头像", "", "图片 (*.png *.jpg *.jpeg *.webp)")
         if not file:
@@ -505,6 +528,7 @@ class Account:
             return
         self.save_avatar(b64encode(bytes(data)).decode("ascii"))
 
+    # 将头像数据提交到网关保存。
     def save_avatar(self, image):
         if not self.app.can_manage or self.avatar_busy:
             return
@@ -523,6 +547,7 @@ class Account:
 
         self.app.request("PUT", "/account/avatar", body={"image": image}, callback=saved, settled=complete)
 
+    # 展示账号的接入令牌列表。
     def show_tokens(self, payload):
         items = payload["tokens"]
         if items == self.items:
@@ -531,11 +556,13 @@ class Account:
         self.table.clearSelection()
         fill_table(self.table, [(item["label"], date_time(item["created_at"]), item["id"]) for item in self.items])
 
+    # 创建新客户端接入令牌。
     def create(self):
         name, accepted = QInputDialog.getText(self.app, "生成接入令牌", "Harness 名称或用途", text="我的客户端")
         if accepted and name.strip():
             self.app.request("POST", "/account/tokens", body={"label": name.strip()}, callback=self.show_secret)
 
+    # 显示新创建的接入令牌。
     def show_secret(self, token):
         self.refresh_tokens()
         credential = {"base_url": self.app.gateway.endpoint, "model": "default", "api_key": token["token"]}
@@ -578,6 +605,7 @@ class Account:
         output.clear()
         dialog.deleteLater()
 
+    # 撤销表格中选定的接入令牌。
     def revoke_selected(self):
         row = self.table.currentRow()
         if not 0 <= row < len(self.items):

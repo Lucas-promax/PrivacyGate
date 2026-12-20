@@ -36,10 +36,12 @@ def forbidden():
     return GatewayError(403, "forbidden", "This account cannot access that resource.")
 
 
+# 根据密码和盐值计算密码摘要。
 def password_hash(password: str, salt: bytes) -> bytes:
     return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
 
 
+# 校验账号凭据输入并返回规范化结果。
 def credentials(body, *, registering=False):
     if not isinstance(body, dict) or body.keys() != {"username", "password"}:
         raise invalid("Supply username and password.")
@@ -74,6 +76,7 @@ class Accounts:
                               VALUES ('admin', ?, ?, ?, 1, 1)""", (profile.id, salt, password_hash("admin", salt)))
         self.vault = AESGCM(self._vault_key(profiles.root / "upstream-vault.key"))
 
+    # 获取本地凭证加密密钥。
     @staticmethod
     def _vault_key(path: Path):
         try:
@@ -89,6 +92,7 @@ class Accounts:
             raise OSError("Invalid local vault key.")
         return path.read_bytes()
 
+    # 建立账号数据库连接。
     @contextmanager
     def connect(self):
         with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
@@ -96,6 +100,7 @@ class Accounts:
             db.execute("PRAGMA foreign_keys = ON")
             yield db
 
+    # 注册本地账号并初始化对应配置。
     def register(self, body):
         username, password = credentials(body, registering=True)
         salt = secrets.token_bytes(16)
@@ -109,6 +114,7 @@ class Accounts:
                        (username, profile.id, salt, digest))
         return {"username": username, "profile_id": profile.id}
 
+    # 验证登录凭据并签发访问令牌。
     def login(self, body):
         new_password = None
         if isinstance(body, dict) and "new_password" in body:
@@ -139,6 +145,7 @@ class Accounts:
         return {**self.issue(username, "management", "CLI login", verified_hash=expected), "profile_id": row["profile_id"],
                 "username": username, "is_admin": bool(row["is_admin"])}
 
+    # 校验旧密码并更新账号密码。
     def change_password(self, identity, body):
         if not isinstance(body, dict) or body.keys() != {"current_password", "new_password"}:
             raise invalid("请提供当前密码和新密码。")
@@ -163,6 +170,7 @@ class Accounts:
                        (username, identity["id"]))
         return {"ok": True}
 
+    # 签发指定用途的访问令牌。
     def issue(self, username, scope, label, *, verified_hash=None):
         prefix = "pgm" if scope == "management" else "pgh"
         token = f"{prefix}_{secrets.token_urlsafe(32)}"
@@ -180,10 +188,12 @@ class Accounts:
                        (key, self.digest(token), username, scope, label, now, expiry))
         return {"id": key, "token": token, "label": label, "expires_at": expiry}
 
+    # 计算访问令牌摘要，用于数据库查询。
     @staticmethod
     def digest(token):
         return hashlib.sha256(token.encode("utf-8")).digest()
 
+    # 校验令牌及访问范围，返回对应账号信息。
     def check(self, header, scope):
         scheme, _, token = header.partition(" ")
         if scheme.lower() != "bearer" or not token or len(token) > 128:
@@ -198,6 +208,7 @@ class Accounts:
             raise unauthorized()
         return dict(row)
 
+    # 修改账号管理员权限。
     def grant_admin(self, username):
         # Local maintenance command only. No HTTP role assignment.
         with self.connect() as db:
@@ -208,6 +219,7 @@ class Accounts:
                 raise invalid("No active account with that username.")
             db.execute("DELETE FROM tokens WHERE username=? AND scope='management'", (key,))
 
+    # 查询账号管理所需的成员信息。
     def members(self, identity):
         if not identity["is_admin"]:
             raise forbidden()
@@ -219,6 +231,7 @@ class Accounts:
             """)
             return [dict(row) for row in rows]
 
+    # 执行管理员允许的账号管理操作。
     def manage(self, identity, body):
         if not identity["is_admin"]:
             raise forbidden()
@@ -239,6 +252,7 @@ class Accounts:
                     db.execute("DELETE FROM tokens WHERE username=?", (name,))
         return {"ok": True}
 
+    # 查询指定账号的令牌摘要信息。
     def list_tokens(self, username):
         with self.connect() as db:
             rows = db.execute("""
@@ -247,6 +261,7 @@ class Accounts:
             """, (username,)).fetchall()
         return [dict(row) for row in rows]
 
+    # 撤销指定接入令牌。
     def revoke(self, username, key, scope):
         with self.connect() as db:
             row = db.execute("DELETE FROM tokens WHERE id = ? AND username = ? AND scope = ?",
@@ -254,6 +269,7 @@ class Accounts:
         if row.rowcount != 1:
             raise GatewayError(404, "token_not_found", "No such token in this account.")
 
+    # 加密保存账号的上游模型密钥。
     def save_upstream_key(self, profile_id, endpoint, value):
         if not isinstance(value, str) or not 1 <= len(value) <= 4096 or any(
             ord(char) < 33 or ord(char) > 126 for char in value
@@ -266,6 +282,7 @@ class Accounts:
         self.profiles.db(profile_id).put_upstream_key(key, nonce + encrypted)
         return key
 
+    # 读取并解密当前路由使用的上游密钥。
     def upstream_key(self, profile_id, route):
         if route.credential_id is None:
             return None

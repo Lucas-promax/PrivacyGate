@@ -11,6 +11,7 @@ from .validators import VALIDATORS, validate
 
 
 class RuleDetector:
+    # 初始化规则集合及扫描配置。
     def __init__(self, rules: tuple[Rule, ...] | None = None, *, include_entropy=True,
                  include_network=False, filter_placeholders=True):
         self.rules = tuple(rules) if rules is not None else (
@@ -34,6 +35,7 @@ class RuleDetector:
                 raise ValueError('literal 规则缺少值捕获组')
             self.patterns.append((rule, pattern))
 
+    # 对文本执行选定规则、结构校验和结果去重，返回命中列表。
     def detect(self, document: TextDocument) -> list[Finding]:
         text = document.text
         starts = [0] + [m.end() for m in re.finditer(r'\r\n|\r|\n', text)]
@@ -137,6 +139,7 @@ class RuleDetector:
             unique[f.start, f.end, f.rule_id] = f
         return sorted(unique.values(), key=lambda f: (f.start, f.end, f.rule_id))
 
+    # 提取文件文本并扫描，返回对应文件的检测结果。
     def scan_file(self, path: str | Path, extractor: Extractor | None = None) -> list[Finding]:
         documents = (extractor or TextExtractor()).extract(Path(path))
         return [finding for document in documents for finding in self.detect(document)]

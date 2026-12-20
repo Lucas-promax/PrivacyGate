@@ -37,6 +37,7 @@ ERRORS = {
 }
 
 
+# 将网络错误或响应转换为界面提示文本。
 def error_text(status, payload):
     if not status:
         return "网关连接中断或请求超时。"
@@ -199,10 +200,12 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         QTimer.singleShot(0, self.gateway.begin)
 
+    # 判断当前账号是否具有管理权限。
     @property
     def can_manage(self):
         return self.identity is not None and self.gateway.state in READY and not self.signing_out
 
+    # 根据选定主题更新应用样式。
     def apply_theme(self):
         self.setProperty("privacygateDark", self.dark)
         self.setStyleSheet(stylesheet(self.dark, self.scale))
@@ -218,14 +221,17 @@ class MainWindow(QMainWindow):
             item.update()
         self.update_window_tools()
 
+    # 显示拼音输入组件的异常提示。
     def pinyin_error(self):
         self.notice("无法读取拼音词库，请改用系统输入法。", error=True)
 
+    # 刷新当前输入法状态。
     def update_input_mode(self):
         self.input_mode.setText(("中" if self.pinyin.chinese else "英") if self.pinyin.local else "拼音")
         self.input_mode.setToolTip("应用内离线拼音。输入框中单按 Shift 切换中英文。"
                                    if self.pinyin.local else "点击启用应用内离线拼音。")
 
+    # 切换应用的深浅色主题。
     def toggle_theme(self):
         self.dark = not self.dark
         self.apply_theme()
@@ -235,6 +241,7 @@ class MainWindow(QMainWindow):
         widget.setFixedSize(44, 44)
         widget.setIconSize(QSize(22, 22))
 
+    # 刷新窗口控制按钮状态。
     def update_window_tools(self):
         tone = "#ddd5ff" if self.dark else "#564595"
         controls = (
@@ -247,6 +254,7 @@ class MainWindow(QMainWindow):
             widget.setToolTip(title)
             widget.setAccessibleName(title)
 
+    # 切换全屏显示状态。
     def toggle_fullscreen(self):
         if self.isFullScreen():
             self.leave_fullscreen()
@@ -254,6 +262,7 @@ class MainWindow(QMainWindow):
             self.maximized_before_fullscreen = self.isMaximized()
             self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
 
+    # 退出全屏显示。
     def leave_fullscreen(self):
         if self.isFullScreen():
             if self.maximized_before_fullscreen:
@@ -281,6 +290,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "banner") and self.banner.isVisible():
             self.position_notice()
 
+    # 根据窗口尺寸调整界面缩放。
     def update_ui_scale(self):
         size = self.size()
         scale = 1.25 if size.width() >= 2250 and size.height() >= 1220 else (
@@ -298,6 +308,7 @@ class MainWindow(QMainWindow):
         area = self.centralWidget().rect()
         self.banner.setGeometry(area.width() - width - 30, area.height() - height - 26, width, height)
 
+    # 在界面显示短时提示消息。
     def notice(self, text, *, error=False):
         self.banner.setObjectName("toastError" if error else "toast")
         self.banner.style().unpolish(self.banner)
@@ -308,10 +319,12 @@ class MainWindow(QMainWindow):
         self.banner.raise_()
         self.banner_timer.start()
 
+    # 将指定文本复制到剪贴板。
     def copy(self, content, message):
         QApplication.clipboard().setText(content)
         self.notice(message)
 
+    # 根据网关运行状态刷新界面。
     def on_gateway_state(self, status):
         if self.closing:
             if not self.gateway.owns_process:
@@ -334,6 +347,7 @@ class MainWindow(QMainWindow):
             if self.current_page != "agent":
                 self.navigate("overview")
 
+    # 根据账号和服务状态更新导航项。
     def update_navigation(self):
         ready = self.gateway.state in READY and not self.signing_out
         for key, item in self.nav.items():
@@ -345,6 +359,7 @@ class MainWindow(QMainWindow):
         self.auth.setToolTip(f"我的账号 · {username}" if username else "登录 / 注册")
         self.auth.set_avatar(username, self.avatar)
 
+    # 切换到指定功能页面。
     def navigate(self, key):
         if key == "admin" and not (self.identity and self.identity.get("is_admin")):
             return
@@ -372,6 +387,7 @@ class MainWindow(QMainWindow):
         elif key in {"semantic", "preview"}:
             self.load_semantic()
 
+    # 打开账号相关界面。
     def open_account(self, *_):
         if self.identity:
             self.navigate("account")
@@ -382,6 +398,7 @@ class MainWindow(QMainWindow):
             if self.identity:
                 self.navigate("account")
 
+    # 处理账号登录后的状态初始化。
     def authenticate(self, username, password, registering, callback, new_password=None):
         if self.gateway.state not in READY:
             callback("请先启动网关。")
@@ -419,6 +436,7 @@ class MainWindow(QMainWindow):
         else:
             self.gateway.request("POST", "/auth/login", logged_in, body=credentials)
 
+    # 定期查询当前账号待人工确认的请求。
     def poll_reviews(self):
         if not self.can_manage or self.closing or self.review_polling:
             return
@@ -447,11 +465,13 @@ class MainWindow(QMainWindow):
 
         self.gateway.request("GET", "/account/reviews", received, token=token, timeout=4000)
 
+    # 关闭当前人工确认对话框。
     def close_review(self):
         dialog = self.review_dialog
         self.review_dialog = None
         dialog.deleteLater()
 
+    # 通过桌面网关客户端发起带认证信息的 HTTP 请求。
     def request(self, method, path, *, callback=None, body=None, settled=None, timeout=15000, allow=(), on_error=None):
         report = on_error or (lambda message: self.notice(message, error=True))
         if not self.can_manage:
@@ -487,11 +507,13 @@ class MainWindow(QMainWindow):
 
         self.gateway.request(method, path, done, body=body, token=self.identity["token"], timeout=timeout)
 
+    # 请求当前账号的头像数据。
     def load_avatar(self):
         version = self.avatar_request
         self.request("GET", "/account/avatar", callback=lambda payload: self.show_avatar(payload, version),
                      allow=(404,))
 
+    # 将头像数据显示到界面。
     def show_avatar(self, payload, version):
         if version != self.avatar_request or self.identity is None:
             return
@@ -505,6 +527,7 @@ class MainWindow(QMainWindow):
         self.update_navigation()
         self.account.show_avatar()
 
+    # 重新获取账号的路由配置。
     def reload_routes(self, message=""):
         if not self.can_manage:
             return
@@ -525,6 +548,7 @@ class MainWindow(QMainWindow):
 
         self.request("GET", "/account/routes", callback=result)
 
+    # 请求当前账号的语义规则库。
     def load_semantic(self):
         revision = self.semantic_revision
 
@@ -534,6 +558,7 @@ class MainWindow(QMainWindow):
 
         self.request("GET", SEMANTIC_PATH, callback=loaded)
 
+    # 更新本地语义规则库视图状态。
     def set_semantic_library(self, data, *, reload_routes=True):
         if data == self.semantic_library:
             return
@@ -545,6 +570,7 @@ class MainWindow(QMainWindow):
         if reload_routes:
             self.reload_routes()
 
+    # 退出账号并清理当前登录状态。
     def sign_out(self, switch=False):
         if not self.identity or self.signing_out:
             return
@@ -564,6 +590,7 @@ class MainWindow(QMainWindow):
         else:
             done(0, None, False)
 
+    # 清理与当前账号相关的界面数据。
     def clear_account(self):
         if self.review_dialog is not None:
             self.review_dialog.done(0)
@@ -591,6 +618,7 @@ class MainWindow(QMainWindow):
         self.navigate("overview")
         self.overview.update()
 
+    # 启动窗口关闭及后台服务清理流程。
     def closeEvent(self, event):
         if self.close_ready:
             super().closeEvent(event)
@@ -616,6 +644,7 @@ class MainWindow(QMainWindow):
         else:
             stop()
 
+    # 完成后台清理后的窗口关闭。
     def finish_close(self):
         self.close_ready = True
         QTimer.singleShot(0, self.close)

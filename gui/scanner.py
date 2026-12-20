@@ -22,11 +22,13 @@ class ScanJob(QRunnable):
         self.signals = ScanSignals()
         self.last = 0
 
+    # 将后台扫描进度传递给界面。
     def progress(self, count, matches, name):
         if monotonic() - self.last > .15:
             self.last = monotonic()
             self.signals.progress.emit(f"已扫描 {count} 个文件 · {matches} 处命中 · {name}")
 
+    # 执行本地仓库扫描并发送结果或错误信号。
     def run(self):
         try:
             result = scan_repository(self.path, cancelled=self.stop.is_set, progress=self.progress)
@@ -70,12 +72,14 @@ class Scanner(QObject):
         tabs.setMinimumHeight(300)
         layout.addWidget(tabs, 1)
 
+    # 选择需要扫描的本地目录。
     def choose(self, directory):
         path = (QFileDialog.getExistingDirectory(self.view, "选择扫描目录") if directory else
                 QFileDialog.getOpenFileName(self.view, "选择文本文件")[0])
         if path:
             self.path.setText(path)
 
+    # 当前无任务时启动扫描，有任务时请求停止。
     def toggle(self):
         if self.job:
             self.job.stop.set()
@@ -83,11 +87,13 @@ class Scanner(QObject):
         else:
             self.start()
 
+    # 更新扫描期间的控件状态。
     def busy(self, running):
         for widget in (self.path, self.directory, self.file):
             widget.setEnabled(not running)
         self.action.setText("停止扫描" if running else "开始扫描")
 
+    # 清空当前扫描数据。
     def clear(self):
         if self.job:
             self.job.stop.set()
@@ -96,11 +102,13 @@ class Scanner(QObject):
         self.path.clear()
         self.reset_results()
 
+    # 重置扫描结果表格及统计信息。
     def reset_results(self):
         self.status.setText("等待扫描")
         fill_table(self.hits, [])
         fill_table(self.issues, [])
 
+    # 根据选择的目录和规则启动后台扫描。
     def start(self):
         if self.job:
             return
@@ -116,11 +124,13 @@ class Scanner(QObject):
         fill_table(self.issues, [])
         QThreadPool.globalInstance().start(self.job)
 
+    # 更新扫描进度展示。
     @Slot(str)
     def progress(self, message):
         if self.job and self.sender() == self.job.signals and not self.job.stop.is_set():
             self.status.setText(message)
 
+    # 将后台扫描结果填入界面。
     @Slot(object)
     def finished(self, report):
         if not self.job or self.sender() != self.job.signals:

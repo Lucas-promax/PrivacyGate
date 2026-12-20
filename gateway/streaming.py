@@ -14,6 +14,7 @@ from .http_json import reject_constant, unique_object
 PENDING = re.compile(r"\[(?:P(?:G(?:_(?:[0-9a-f]{0,12}|[0-9a-f]{12}_[0-9]{0,16}))?)?)?$")
 
 
+# 解析上游 SSE 数据流并逐个产生事件。
 def events(response, limit, job):
     buffer = bytearray()
     total = 0
@@ -46,6 +47,7 @@ class Stream:
         self.tail = ""
         self.started = False
 
+    # 发送处理后的流式数据到客户端。
     def send(self, delta, finish=None, **extra):
         self.job.check()
         if not self.started:
@@ -53,6 +55,7 @@ class Stream:
             self.started = True
         self.emit(dict(self.base, choices=[dict(index=0, delta=delta, finish_reason=finish)], **extra))
 
+    # 接收上游数据片段并维护流式回复状态。
     def feed(self, content):
         raw = self.tail + content
         pending = PENDING.search(raw)
@@ -67,6 +70,7 @@ class Stream:
                 self.job.meta["cps"] = round(self.job.meta["characters"]/duration, 1)
             self.send({"content": value})
 
+    # 收集已接收片段，构造完整回复数据。
     def collect(self, response, limit):
         message = {"role": "assistant", "content": ""}
         calls = {}
@@ -108,6 +112,7 @@ class Stream:
         except (KeyError, TypeError, ValueError, AttributeError):
             raise upstream_error() from None
 
+    # 完成最终回复校验后的流式输出。
     def finish(self, result, notices):
         choice = result["choices"][0]
         message = choice["message"]
@@ -127,6 +132,7 @@ class Stream:
             self.emit(dict(self.base, choices=[], usage=result["usage"]))
 
 
+# 将网关请求处理过程转换为客户端可消费的 SSE 响应。
 async def stream_response(request, run, stop, notices):
     # Bounded handoff keeps a slow consumer from accumulating unbounded output.
     loop = asyncio.get_running_loop()

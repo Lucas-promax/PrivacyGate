@@ -7,6 +7,7 @@ from . import RuleDetector, TextExtractor
 from .catalog import ALL_RULES
 
 
+# 解析规则选择及输入参数，执行检测并以 JSON 格式输出结果。
 def main():
     parser = argparse.ArgumentParser(description='本地凭证及结构化 PII 扫描')
     parser.add_argument('files', nargs='*')

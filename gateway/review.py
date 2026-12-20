@@ -12,6 +12,7 @@ class RequestReviews:
         self._pending = {}
         self._lock = Lock()
 
+    # 登记待人工确认的请求并等待账号所有者的决定。
     def wait(self, profile, request_id, details, disconnected=None):
         key = (profile, request_id)
         ready = Event()
@@ -32,17 +33,20 @@ class RequestReviews:
             with self._lock:
                 del self._pending[key]
 
+    # 查询指定账号当前待确认的请求。
     def pending(self, profile):
         with self._lock:
             return [dict(item["details"], remaining_seconds=ceil(item["deadline"] - monotonic()))
                     for (owner, _), item in self._pending.items()
                     if owner == profile and item["decision"] is None and not self._expired(item)]
 
+    # 判断待确认请求是否已过期。
     @staticmethod
     def _expired(item):
         disconnected = item["disconnected"]
         return monotonic() >= item["deadline"] or (disconnected is not None and disconnected.is_set())
 
+    # 提交账号所有者对指定待确认请求的处理决定。
     def resolve(self, profile, request_id, body):
         if not isinstance(body, dict) or body.keys() != {"decision"} or body["decision"] not in (
             "ignore_gate3", "edit"

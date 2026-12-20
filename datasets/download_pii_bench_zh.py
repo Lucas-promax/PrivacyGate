@@ -6,6 +6,7 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 
+# 校验下载数据的实体标注与原文字符偏移。
 def verify(root):
     for name in ("pii_bench_zh.jsonl", "pii_bench_zh_chat.jsonl"):
         count = entities = 0
@@ -22,6 +23,7 @@ def verify(root):
         print(f"{name}: {count} samples, {entities} entities; offsets verified")
 
 
+# 下载 PII Bench ZH 数据并执行完整性校验。
 def main():
     root = Path(__file__).resolve().parent / "pii-bench-zh"
     snapshot_download(

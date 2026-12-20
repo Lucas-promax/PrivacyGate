@@ -35,6 +35,7 @@ class ProfileDB:
     def __init__(self, path: Path):
         self.path = path
 
+    # 打开当前账号的 SQLite 数据库连接。
     @contextmanager
     def connect(self):
         if self.path.is_symlink():
@@ -48,6 +49,7 @@ class ProfileDB:
             db.execute("PRAGMA foreign_keys = ON")
             yield db
 
+    # 初始化数据库表结构并处理已有数据库迁移。
     def initialize(self):
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -78,19 +80,23 @@ class ProfileDB:
                 CREATE INDEX IF NOT EXISTS history_time ON history(at);
             """)
 
+    # 保存加密后的上游服务密钥。
     def put_upstream_key(self, key, ciphertext):
         with self.connect() as db:
             db.execute("INSERT INTO upstream_keys VALUES (?, ?)", (key, ciphertext))
 
+    # 查询指定凭据的加密数据。
     def upstream_key(self, key):
         with self.connect() as db:
             row = db.execute("SELECT encrypted_value FROM upstream_keys WHERE id = ?", (key,)).fetchone()
         return row[0] if row else None
 
+    # 删除指定上游凭据记录。
     def delete_upstream_key(self, key):
         with self.connect() as db:
             db.execute("DELETE FROM upstream_keys WHERE id = ?", (key,))
 
+    # 写入审计事件并清理超期数据。
     def add_event(self, event: dict, retention_days: int | None):
         with self.connect() as db:
             db.execute(
@@ -102,6 +108,7 @@ class ProfileDB:
                 db.execute("DELETE FROM audit_events WHERE created_at < ?",
                            (event["created_at"] - retention_days * 86400,))
 
+    # 分页查询审计事件。
     def events(self, *, limit=50, offset=0, model=None, action=None, since=None):
         filters = (("model = ?", model), ("action = ?", action), ("created_at >= ?", since))
         clauses = [clause for clause, value in filters if value is not None]
@@ -114,6 +121,7 @@ class ProfileDB:
             ).fetchall()
         return [{**dict(row), "hits": json.loads(row["hits"])} for row in rows]
 
+    # 根据请求 ID 查询单条审计记录。
     def event(self, request_id: str):
         with self.connect() as db:
             row = db.execute("SELECT * FROM audit_events WHERE request_id = ?", (request_id,)).fetchone()
@@ -121,12 +129,14 @@ class ProfileDB:
             raise GatewayError(404, "request_not_found", "No such request in this profile.")
         return {**dict(row), "hits": json.loads(row["hits"])}
 
+    # 创建与模型及路由版本关联的会话。
     def create_session(self, model: str, route_version: str):
         key, now = uuid4().hex, int(time())
         with self.connect() as db:
             db.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?)", (key, model, route_version, now, now))
         return {"id": key, "model": model, "created_at": now, "active_at": now}
 
+    # 查询当前账号的会话列表。
     def sessions(self, limit: int, offset: int):
         with self.connect() as db:
             rows = db.execute(
@@ -135,12 +145,14 @@ class ProfileDB:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    # 校验指定会话是否存在。
     def check_session(self, key: str):
         with self.connect() as db:
             row = db.execute("SELECT id FROM sessions WHERE id = ?", (key,)).fetchone()
         if row is None:
             raise GatewayError(404, "session_not_found", "No such session in this profile.")
 
+    # 校验会话路由版本并刷新活动时间。
     def use_session(self, key: str, model: str, route_version: str):
         now = int(time())
         with self.connect() as db:
@@ -152,6 +164,7 @@ class ProfileDB:
                 raise GatewayError(404, "session_not_found", "No such session for this profile and model route.")
             db.execute("DELETE FROM mappings WHERE expires_at <= ?", (now,))
 
+    # 查询指定会话中有效的加密映射记录。
     def mappings(self, key: str):
         with self.connect() as db:
             return db.execute(
@@ -160,6 +173,7 @@ class ProfileDB:
                 (key, int(time())),
             ).fetchall()
 
+    # 分页查询会话映射的摘要字段。
     def mapping_summaries(self, key: str, limit: int, offset: int):
         with self.connect() as db:
             rows = db.execute("""
@@ -169,6 +183,7 @@ class ProfileDB:
             """, (key, int(time()), limit, offset)).fetchall()
         return [dict(row) for row in rows]
 
+    # 在数据库事务中更新会话映射。
     def update_mappings(self, key: str, *, removed, added):
         with self.connect() as db:
             db.executemany("DELETE FROM mappings WHERE session_id = ? AND placeholder = ?",
@@ -179,6 +194,7 @@ class ProfileDB:
                 ((key, *entry) for entry in added),
             )
 
+    # 将账号数据库备份到指定位置。
     def backup(self, target: Path):
         with self.connect() as source, closing(sqlite3.connect(target)) as destination:
             source.execute("DELETE FROM mappings WHERE expires_at <= ?", (int(time()),))

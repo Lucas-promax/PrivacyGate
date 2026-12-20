@@ -16,6 +16,7 @@ PROMPT_TYPES = {
 }
 
 
+# 验证候选实体的置信度和文本区间，返回换算至原文位置的检测结果。
 def classify(
     text: str, candidate: Candidate, offset: int, min_confidence: float,
     prompt_types: Mapping[str, str],

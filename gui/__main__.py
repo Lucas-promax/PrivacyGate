@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 from .app import MainWindow
 
 
+# 解析启动参数，创建桌面窗口并启动 Qt 事件循环。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8787, help="Local gateway port")

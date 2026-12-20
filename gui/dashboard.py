@@ -14,6 +14,7 @@ NODES = ["客户端", "规则", "实体", "语义", "上游", "回填"]
 FIELDS = ["received", "gate1", "gate2", "gate3", "upstream_reply", "returned"]
 
 
+# 将自适应检测指标转换为简洁展示文本。
 def adaptive_summary(info):
     level = f"L{info['user']}" if info["user"] else "—"
     reason = ACTIONS.get(info["reason"], info["reason"])
@@ -32,6 +33,7 @@ class Highlights(QSyntaxHighlighter):
         for style in (self.hidden, self.original):
             style.setForeground(QColor("#101b33"))
 
+    # 对当前文本块应用语法高亮。
     def highlightBlock(self, text):
         # QTextDocument indexes UTF-16 code units, including surrogate pairs.
         def mark(start, end, style):
@@ -53,6 +55,7 @@ class Charts(QWidget):
         self.setMinimumSize(550, 235)
         self.data = []
 
+    # 将任务性能数据绘制为图表。
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -148,6 +151,7 @@ class Dashboard:
         self.timer.timeout.connect(self.step)
         self.clear()
 
+    # 切换仪表盘的嵌入式和全屏显示状态。
     def full(self):
         if self.screen.isVisible():
             self.screen.close()
@@ -156,6 +160,7 @@ class Dashboard:
             self.panel.show()
             self.screen.showFullScreen()
 
+    # 清理仪表盘中的任务数据。
     def clear(self):
         self.screen.close()
         self.chart.data = []
@@ -164,6 +169,7 @@ class Dashboard:
         self.load = ""
         self.live()
 
+    # 切换到实时任务监控视图。
     def live(self):
         self.timer.stop()
         self.play.setText("播放")
@@ -171,11 +177,13 @@ class Dashboard:
         self.record = self.latest
         self.draw()
 
+    # 加载已保存的任务历史进行回放。
     def replay(self, record):
         self.record = record
         self.select(0)
         self.toggle()
 
+    # 选择需要展示的任务。
     def select(self, i):
         self.follow = False
         self.timer.stop()
@@ -183,6 +191,7 @@ class Dashboard:
         self.index = i
         self.draw()
 
+    # 推进历史任务的回放进度。
     def step(self):
         if self.index == 5:
             self.select(0)
@@ -193,6 +202,7 @@ class Dashboard:
             self.select(5)
         self.draw()
 
+    # 切换回放运行状态。
     def toggle(self):
         if self.timer.isActive():
             self.select(self.index)
@@ -204,6 +214,7 @@ class Dashboard:
             self.play.setText("暂停")
             self.draw()
 
+    # 更新仪表盘的实时数据。
     def update(self, data):
         self.chart.data = data["recent"]
         self.chart.update()
@@ -214,6 +225,7 @@ class Dashboard:
             self.record = self.latest
             self.draw()
 
+    # 根据当前任务数据刷新界面展示。
     def draw(self):
         r = self.record
         stage = r.get("stage", "")

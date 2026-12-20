@@ -19,6 +19,7 @@ class DemoClient:
         self.owner = profile.id
         self.route = profile.routes[available_detectors(profile.routes)[model]]
 
+    # 将检测请求交给选定的演示模型提供商。
     def complete(self, *, system, user, max_tokens, entities=False):
         route = replace(self.route, timeout=min(self.route.timeout, 30))
         body = dict(model=route.model, messages=[dict(role="system", content=system),
@@ -63,6 +64,7 @@ class DemoNER:
     def __init__(self, client):
         self.client = client
 
+    # 调用演示模型进行实体检测，返回敏感区间。
     def detect(self, text):
         raw = self.client.complete(system=EXTRACT, user=json.dumps({"text": text}, ensure_ascii=False),
                                    max_tokens=2048, entities=True)
@@ -85,10 +87,12 @@ class SelectedRuntime:
     def __init__(self, runtime, models):
         self.runtime, self.models = runtime, models
 
+    # 确保选定的实体检测服务可用。
     def ensure_gate2(self, route):
         if "gate2" not in self.models:
             self.runtime.ensure_gate2(route)
 
+    # 确保选定的语义检测服务可用。
     def ensure_gate3(self, route):
         if "gate3" not in self.models:
             self.runtime.ensure_gate3(route)

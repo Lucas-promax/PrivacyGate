@@ -22,6 +22,7 @@ FILES = {
 }
 
 
+# 计算指定文件的 MD5 校验值。
 def md5(path):
     digest = hashlib.md5()
     with path.open("rb") as stream:
@@ -30,6 +31,7 @@ def md5(path):
     return digest.hexdigest()
 
 
+# 下载 UIE-M 所需模型文件并校验完整性。
 def main():
     root = Path(__file__).resolve().parents[2] / "uie-m-base"
     root.mkdir(parents=True, exist_ok=True)

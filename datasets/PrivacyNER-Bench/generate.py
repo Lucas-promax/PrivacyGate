@@ -16,12 +16,14 @@ STRAY_MARKER = re.compile(r"</?E[0-9]+")
 TYPES = ("person", "organization", "location", "project", "product")
 
 
+# 将记录逐行写入 JSONL 文件。
 def write_jsonl(path, rows):
     with path.open("w", encoding="utf-8", newline="\n") as stream:
         for row in rows:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+# 读取用于构造隐私测试样本的实体数据。
 def load_entries():
     catalog = json.loads((ROOT / "entities.json").read_text(encoding="utf-8"))
     if set(catalog["types"]) != set(TYPES):
@@ -38,6 +40,7 @@ def load_entries():
     return entries
 
 
+# 根据场景模板和实体数据构造测试案例。
 def make_cases(entries, seed):
     rng = random.Random(seed)
     contrast_literals = {
@@ -97,6 +100,7 @@ def make_cases(entries, seed):
     return cases
 
 
+# 将场景模板渲染为带实体标记的文本。
 def render_marked(case):
     entries = case["entities"]
 
@@ -107,6 +111,7 @@ def render_marked(case):
     return SLOT.sub(replace_slot, case["template"])
 
 
+# 将标记文本转换为带实体字符区间的标准样本。
 def to_sample(case, marked, source):
     chunks = []
     outside = []
@@ -161,6 +166,7 @@ def to_sample(case, marked, source):
     return sample
 
 
+# 将案例整理成可复用的模型提示词批次。
 def prompt_batches(cases, batch_size):
     template = (ROOT / "prompt_template.txt").read_text(encoding="utf-8")
     for start in range(0, len(cases), batch_size):
@@ -179,6 +185,7 @@ def prompt_batches(cases, batch_size):
         yield {"batch_id": f"batch_{start // batch_size + 1:03d}", "prompt": prompt}
 
 
+# 从文件读取模型生成的响应数据。
 def load_responses(path, cases):
     responses = json.loads(path.read_text(encoding="utf-8"))
     by_id = {}
@@ -196,6 +203,7 @@ def load_responses(path, cases):
     return by_id
 
 
+# 解析生成参数并写出测试数据和提示词批次。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path)

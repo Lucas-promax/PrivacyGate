@@ -1,4 +1,5 @@
 """Shell 命令的应用层权限检查，不提供操作系统沙箱隔离。"""
+# 限制 Shell 命令的类型、参数和工作目录，并执行通过检查的命令。
 import os
 import shlex
 import subprocess

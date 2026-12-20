@@ -12,6 +12,7 @@ CORPORA = ("RedacBench/dataset.json", "PrivacyNER-Bench/data/privacyner_bench.js
            "pii-bench-zh/data/pii_bench_zh.jsonl", "B2NERD/manifest.json")
 
 
+# 检查本地检测器环境、运行时及模型文件，返回需要处理的资源问题列表。
 def check_resources(root=ROOT, *, local_models=True, desktop=False):
     root = Path(root)
     warnings = []

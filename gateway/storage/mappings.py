@@ -12,6 +12,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
+# 从账号配置指定的环境变量读取密钥，构造 AES-GCM 加密器。
 def cipher_for(profile):
     if profile.mapping_mode != "persistent":
         return None
@@ -28,12 +29,14 @@ class SessionMappings:
         self._lock = Lock()
         self._memory = {}
 
+    # 返回账号实际可用的映射保存模式。
     @staticmethod
     def mode(profile):
         if profile.mapping_mode == "persistent" and cipher_for(profile) is None:
             return "request"
         return profile.mapping_mode
 
+    # 按映射模式读取指定会话的占位符映射快照。
     def open(self, profile, db, session_id):
         if session_id is None or profile.mapping_mode == "request":
             return "request", None
@@ -55,6 +58,7 @@ class SessionMappings:
             return "request", None
         return "persistent", MappingSnapshot(self, profile, db, session_id, entries, cipher)
 
+    # 分页查询映射摘要，供调试界面展示。
     def summaries(self, profile, db, session_id, limit, offset):
         if profile.mapping_mode == "persistent":
             return db.mapping_summaries(session_id, limit, offset)
@@ -66,6 +70,7 @@ class SessionMappings:
             ]
         return []
 
+    # 清理过期内存映射并返回指定会话的副本。
     def _memory_in_scope(self, scope):
         with self._lock:
             now = int(time())
@@ -77,6 +82,7 @@ class SessionMappings:
                     self._memory.pop(key)
             return dict(self._memory.get(scope, {}))
 
+    # 更新指定账号和会话的内存映射。
     def _save_memory(self, scope, entries):
         with self._lock:
             if entries:
@@ -85,6 +91,7 @@ class SessionMappings:
                 self._memory.pop(scope, None)
 
 
+# 将账号、会话、占位符和过期时间编码为认证附加数据。
 def associated_data(profile_id, session_id, token, expires):
     return json.dumps([profile_id, session_id, token, expires], separators=(",", ":")).encode()
 
@@ -105,12 +112,15 @@ class MappingSnapshot:
         self.entries = entries
         self.cipher = cipher
 
+    # 返回占位符与原值的映射字典。
     def values(self):
         return {token: entry.value for token, entry in self.entries.items()}
 
+    # 返回占位符与实体类型的映射字典。
     def types(self):
         return {token: entry.entity_type for token, entry in self.entries.items()}
 
+    # 更新本次处理后的会话映射，并按配置加密持久化。
     def save(self, restore_values, types):
         expires = int(time()) + self.profile.mapping_ttl_seconds
         added = {token: MappingEntry(value, types[token], expires)

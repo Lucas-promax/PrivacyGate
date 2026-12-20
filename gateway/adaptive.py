@@ -26,6 +26,7 @@ class DetectionCache:
         self.entries = OrderedDict()
         self.lock = Lock()
 
+    # 按缓存键读取有效的实体区间和语义检测状态。
     def get(self, key):
         with self.lock:
             entry = self.entries.get(key)
@@ -33,6 +34,7 @@ class DetectionCache:
                 self.entries.move_to_end(key)
                 return entry[1:]
 
+    # 保存检测结果并限制缓存容量。
     def put(self, key, spans, semantic_clear):
         if len(spans) > 128:
             return
@@ -49,6 +51,7 @@ class UserNER:
         self.backend, self.text, self.cached = backend, text, cached
         self.spans = None
 
+    # 对完全相同的文本复用缓存，其余文本调用实际检测器。
     def detect(self, text):
         if text != self.text:
             return self.backend.detect(text)
@@ -70,16 +73,19 @@ class Adaptive:
         self.rules = replace(route, gate2=False, gate3_policies=(), semantic_refs=())
         self.entity = replace(route, gate3_policies=(), semantic_refs=())
 
+    # 记录检测降级原因及运行日志。
     def note(self, reason):
         if reason and reason != self.stats["reason"]:
             self.stats["reason"] = reason
             self.job.pool.log(self.job.owner, "detector", reason, self.job.key, "WARN")
 
+    # 按需启动实体检测器。
     def _ensure_uie(self, route):
         if self.ready < 2 and self.gateway.detectors:
             self.job.meta["gate"] = "gate2"
             self.gateway.detectors.ensure_gate2(route)
 
+    # 对用户输入预先运行实体检测，返回区间列表。
     def _prefetch(self, context, text):
         # Secure entity offsets before Qwen can consume the remaining budget.
         self._ensure_uie(self.entity)
@@ -87,6 +93,7 @@ class Adaptive:
         with measure("gate2"):
             return context.engine.ner.detect(text)
 
+    # 在独立上下文尝试指定检测等级，成功后同步字段及映射。
     def _attempt(self, field, context, level, cached, replay):
         # A timed-out worker cannot modify the live mapping, input or audit trace.
         trial = deepcopy(context, {id(context.engine): context.engine})
@@ -120,6 +127,7 @@ class Adaptive:
         context.__dict__.update(vars(trial))
         return ner.spans if ner else None, clear
 
+    # 优先处理最新用户输入，根据时间和资源预算选择各字段的检测等级。
     def fields(self, fields, context):
         users = [f for f in fields if f.kind == "user"]
         others = [f for f in fields if f.kind != "user"]
@@ -208,6 +216,7 @@ class Adaptive:
         # rules plus all known mappings, without restarting local models.
         context.route = self.rules
 
+    # 返回需要告知客户端的实际降级状态。
     def status(self):
         if 0 < self.stats["user"] < self.target:
             return "l" + str(self.stats["user"])

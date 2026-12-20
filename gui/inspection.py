@@ -15,12 +15,14 @@ from .widgets import (
 )
 
 
+# 创建用于展示隐私检测命中的表格。
 def findings_table():
     widget = table(("命中内容", "检测来源", "字段", "字符范围", "实体类型", "可回填"))
     widget.setMinimumHeight(128)
     return widget
 
 
+# 将返回的检测结果填入表格。
 def show_findings(widget, findings):
     fill_table(widget, [
         (item["value"], item["gate"], item["field"], "–".join(map(str, item["offset"])) if item["offset"] else "—",
@@ -121,12 +123,14 @@ class Preview:
         self.mode.currentIndexChanged.connect(self.refresh_semantic)
         self.refresh_semantic()
 
+    # 恢复预览中的默认隐私检测设置。
     def reset_policy(self):
         self.semantic_refs = []
         self.level.setCurrentIndex(0)
         self.mode.setCurrentIndex(0)
         self.refresh_semantic()
 
+    # 打开预览使用的语义规则选择界面。
     def choose_rules(self):
         dialog = SelectionDialog(self.app, self.app.semantic_library, self.semantic_refs)
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -134,6 +138,7 @@ class Preview:
             self.refresh_semantic()
         dialog.deleteLater()
 
+    # 刷新当前预览使用的语义规则信息。
     def refresh_semantic(self, *_):
         library = self.app.semantic_library
         rules, groups = library["rules"], library["groups"]
@@ -153,13 +158,16 @@ class Preview:
             self.policy_signature = signature
             self.clear_result()
 
+    # 填入示例测试文本。
     def sample(self):
         self.source.setPlainText("我的邮箱是 demo@example.com。请在回复里引用邮箱。")
 
+    # 清空预览输入文本。
     def clear_text(self):
         self.source.clear()
         self.clear_result()
 
+    # 清空当前的检测及回填结果。
     def clear_result(self):
         self.preview_id = None
         self.run_receive.setEnabled(False)
@@ -176,12 +184,14 @@ class Preview:
         self.detection_result = None
         fill_table(self.findings, [])
 
+    # 将预览结果导出到本地文件。
     def export_result(self):
         if self.detection_result is not None:
             save_dialog(self.app, "privacygate-preview.json", {
                 **self.detection_result, "restored_reply": self.returned.toPlainText(),
             })
 
+    # 展示逐层检测的输入、发现及处理结果。
     def show_steps(self):
         dialog = QDialog(self.view)
         dialog.setWindowTitle("逐步检测详情")
@@ -218,6 +228,7 @@ class Preview:
         dialog.exec()
         dialog.deleteLater()
 
+    # 提交测试文本进行出站脱敏预览。
     def send(self):
         text = self.source.toPlainText()
         level = self.level.currentData()
@@ -286,6 +297,7 @@ class Preview:
         self.app.request("POST", "/account/preview/send", body=body,
                          callback=result, settled=done, timeout=300000)
 
+    # 提交模拟回复进行本地占位符回填。
     def receive(self):
         text, preview_id = self.simulated.toPlainText(), self.preview_id
         if not preview_id or not text.strip() or len(text) > 8000:
@@ -356,6 +368,7 @@ class ReviewDialog(QDialog):
         self.confirming(False)
         self.tick()
 
+    # 更新人工确认操作的界面状态。
     def confirming(self, active):
         # Keep both the countdown and the original input visible during consent.
         self.skip.setVisible(not active)
@@ -366,12 +379,14 @@ class ReviewDialog(QDialog):
         safe.setDefault(True)
         safe.setFocus()
 
+    # 刷新人工确认剩余时间。
     def tick(self):
         remaining = max(0, ceil(self.deadline - monotonic()))
         self.countdown.setText(f"{self.source}     剩余 {remaining} 秒 · 超时自动阻断")
         if not remaining and self.isEnabled():
             self.done(0)
 
+    # 处理人工确认请求完成后的状态。
     def done(self, result):
         self.timer.stop()
         super().done(result)
@@ -379,6 +394,7 @@ class ReviewDialog(QDialog):
     def reject(self):
         self.decide("edit")
 
+    # 提交当前待确认请求的处理决定。
     def decide(self, decision):
         if not self.isEnabled():
             return
@@ -417,6 +433,7 @@ class DebugPage:
         self.timer.timeout.connect(self.refresh_status)
         self.timer.start()
 
+    # 构建请求调试跟踪界面。
     def build_trace(self):
         frame = QWidget()
         outer = QVBoxLayout(frame)
@@ -475,6 +492,7 @@ class DebugPage:
         self.audit_older.setEnabled(False)
         return frame
 
+    # 构建数据库及会话映射检查界面。
     def build_database(self):
         frame = QWidget()
         outer = QVBoxLayout(frame)
@@ -517,11 +535,13 @@ class DebugPage:
             item.setEnabled(False)
         return frame
 
+    # 重新获取调试页面所需的数据。
     def refresh(self):
         self.refresh_status()
         self.refresh_audit(0)
         self.refresh_sessions(0)
 
+    # 进入调试页面并加载相关信息。
     def enter(self, *_):
         if self.tabs.currentIndex() == 1:
             self.refresh_sessions(self.session_offset)
@@ -529,6 +549,7 @@ class DebugPage:
             self.refresh_status()
             self.refresh_audit(self.audit_offset)
 
+    # 清理当前账号的调试视图。
     def clear(self):
         self.events = []
         self.sessions = []
@@ -550,22 +571,26 @@ class DebugPage:
         self.mapping_mode.clear()
         self.clear_trace()
 
+    # 将选定请求的回复导出到文件。
     def export_reply(self):
         key = self.selected_request
         if key:
             self.app.request("GET", f"/account/debug/{key}/result",
                              callback=lambda data: save_dialog(self.app, f"reply-{key}.json", data))
 
+    # 清空当前展示的请求详情。
     def clear_trace(self):
         self.export_button.setEnabled(False)
         for widget in self.stages.values():
             widget.clear()
         show_findings(self.findings, [])
 
+    # 刷新网关调试抓取状态。
     def refresh_status(self):
         if self.app.can_manage and self.app.current_page == "debug":
             self.app.request("GET", "/account/debug", callback=self.show_capture)
 
+    # 显示当前原文抓取设置。
     def show_capture(self, payload):
         previous, self.capturing = self.capturing, payload["enabled"]
         self.capture_action.setText("关闭并清除抓取" if self.capturing else "开启抓取")
@@ -576,6 +601,7 @@ class DebugPage:
             self.clear_trace()
             self.trace_status.setText("原文抓取已清除。")
 
+    # 修改当前账号的原文抓取状态。
     def toggle_capture(self):
         enable = not self.capturing
         if enable and QMessageBox.question(
@@ -587,6 +613,7 @@ class DebugPage:
         self.app.request("PUT", "/account/debug", body={"enabled": enable}, callback=self.show_capture,
                          settled=lambda: self.capture_action.setEnabled(True))
 
+    # 重新获取审计记录。
     def refresh_audit(self, offset):
         if not self.app.can_manage:
             return
@@ -613,6 +640,7 @@ class DebugPage:
 
         self.app.request("GET", path, callback=result)
 
+    # 加载选中请求的处理跟踪详情。
     def load_trace(self):
         self.clear_trace()
         row = self.audit.currentRow()
@@ -644,6 +672,7 @@ class DebugPage:
 
         self.app.request("GET", f"/account/debug/{request_id}", callback=result, allow=(404,))
 
+    # 刷新会话列表。
     def refresh_sessions(self, offset=0):
         if not self.app.can_manage:
             return
@@ -675,6 +704,7 @@ class DebugPage:
 
         self.app.request("GET", path, callback=result)
 
+    # 展示实际使用的占位符映射模式。
     def show_mapping_mode(self, profile):
         configured = MAPPING_MODES[profile["mapping_mode"]]
         effective = MAPPING_MODES[profile["effective_mapping_mode"]]
@@ -685,6 +715,7 @@ class DebugPage:
             message += "   |   SQLite 中的原值以密文保存。"
         self.mapping_mode.setText(message)
 
+    # 加载选中会话的映射数据。
     def load_mappings(self):
         self.selected_session = None
         self.mapping_offset = 0
@@ -698,6 +729,7 @@ class DebugPage:
         self.selected_session = self.sessions[row]["id"]
         self.fetch_mappings(0)
 
+    # 分页请求会话映射摘要。
     def fetch_mappings(self, offset):
         session = self.selected_session
         if not session or not self.app.can_manage:

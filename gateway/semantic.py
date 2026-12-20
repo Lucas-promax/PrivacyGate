@@ -10,6 +10,7 @@ from .errors import GatewayError, invalid
 ITEM_ID = re.compile(r"[0-9a-f]{32}")
 
 
+# 校验语义规则引用 ID 列表。
 def rule_ids(value):
     if (not isinstance(value, (list, tuple))
             or any(not isinstance(key, str) or not ITEM_ID.fullmatch(key) for key in value)
@@ -18,6 +19,7 @@ def rule_ids(value):
     return tuple(value)
 
 
+# 校验单条语义规则或规则组的字段。
 def _entry(kind, source):
     value_key = "text" if kind == "rules" else "rule_ids"
     if not isinstance(source, dict) or source.keys() != {"name", value_key}:
@@ -41,6 +43,7 @@ class SemanticLibrary:
     rules: dict = field(default_factory=dict)
     groups: dict = field(default_factory=dict)
 
+    # 将配置数据解析为语义规则库。
     @classmethod
     def parse(cls, data):
         if not isinstance(data, dict) or data.keys() != {"rules", "groups"}:
@@ -55,6 +58,7 @@ class SemanticLibrary:
             raise invalid("A semantic group must reference existing rules.")
         return cls(rules, groups)
 
+    # 按引用顺序展开规则及规则组，返回有效规则文本。
     def resolve(self, refs):
         ordered = {}
         for key in rule_ids(refs):
@@ -68,6 +72,7 @@ class SemanticLibrary:
                 ordered[member] = self.rules[member]["text"]
         return tuple(ordered.values())
 
+    # 返回供管理界面展示的规则及规则组。
     def items(self):
         result = asdict(self)
         for group in result["groups"].values():
@@ -75,6 +80,7 @@ class SemanticLibrary:
         return result
 
 
+# 根据操作参数更新并校验语义规则库。
 def update_library(store, profile_id, kind, method, key=None, body=None):
     if kind not in {"rules", "groups"}:
         raise GatewayError(404, "semantic_entry_not_found", "Unknown type of semantic entry.")

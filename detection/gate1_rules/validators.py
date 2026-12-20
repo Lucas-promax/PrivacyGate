@@ -12,10 +12,12 @@ from .pii_validators import PII_VALIDATORS
 VALIDATORS = {None, 'assignment', 'jwt', 'basic', 'hex_entropy', 'base64_entropy', 'public_ipv4', *PII_VALIDATORS}
 
 
+# 计算输入字符串的字符信息熵。
 def entropy(value):
     return -sum((n / len(value)) * math.log2(n / len(value)) for n in Counter(value).values()) if value else 0
 
 
+# 解码 Base64 数据，供规则结构校验使用。
 def decode64(value, url=False):
     if len(value.rstrip('=')) % 4 == 1:
         raise ValueError('invalid base64 length')

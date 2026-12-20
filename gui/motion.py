@@ -41,6 +41,7 @@ GLYPHS = {
 CIRCLES = {"account": (8, 3, 8, 8), "sun": (7, 7, 10, 10)}
 
 
+# 根据图标类型及绘制参数绘制图形。
 def draw_icon(painter, name, rect, colour):
     painter.save()
     painter.translate(rect.topLeft())
@@ -60,6 +61,7 @@ def draw_icon(painter, name, rect, colour):
     painter.restore()
 
 
+# 生成指定尺寸和颜色的 Qt 图标。
 def icon(name, colour, size=22):
     pixmap = QPixmap(size * 2, size * 2)
     pixmap.setDevicePixelRatio(2)
@@ -79,11 +81,13 @@ class SlideStack(QStackedWidget):
         self.motion.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.target_position = QPoint()
 
+    # 完成页面切换动画并整理控件状态。
     def finish_motion(self):
         if self.motion.state() == QPropertyAnimation.State.Running:
             self.motion.stop()
             self.motion.targetObject().move(self.target_position)
 
+    # 切换到指定页面并执行过渡动画。
     def show_page(self, widget):
         if self.currentWidget() == widget:
             return
@@ -127,16 +131,19 @@ class NavButton(QPushButton):
         super().leaveEvent(event)
         self.animate_to(0.0)
 
+    # 更新导航按钮的动画目标状态。
     def animate_to(self, end):
         self.motion.stop()
         self.motion.setStartValue(self.intensity)
         self.motion.setEndValue(end)
         self.motion.start()
 
+    # 刷新导航按钮的动画绘制强度。
     def repaint_intensity(self, value):
         self.intensity = float(value)
         self.update()
 
+    # 绘制导航按钮及其交互状态。
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -183,11 +190,13 @@ class AvatarButton(QPushButton):
         self.username = ""
         self.pixmap = QPixmap()
 
+    # 更新头像图片数据。
     def set_avatar(self, username, pixmap):
         self.username = username
         self.pixmap = pixmap
         self.update()
 
+    # 绘制圆形头像及按钮状态。
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

@@ -7,6 +7,7 @@ import sys
 from . import AdversarialRedactor, OpenAIChatClient, RedactionError
 
 
+# 从标准输入读取文本，按指定隐私规则执行改写并输出结果。
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy", action="append", required=True, help="Policy text. Repeat for multiple policies.")

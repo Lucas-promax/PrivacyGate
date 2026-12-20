@@ -8,9 +8,11 @@ class GatewayError(Exception):
         self.code = code
 
 
+# 构造客户端请求参数错误。
 def invalid(message: str) -> GatewayError:
     return GatewayError(400, "invalid_request", message)
 
 
+# 构造上游模型调用错误。
 def upstream_error() -> GatewayError:
     return GatewayError(502, "upstream_error", "The configured model returned an unusable response.")

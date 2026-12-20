@@ -17,6 +17,7 @@ DEMO_PROVIDERS = {
 }
 
 
+# 从路由配置中筛选可用的演示检测模型，返回模型名和路由别名的映射。
 def available_detectors(routes):
     result = {}
     for alias, route in routes.items():
@@ -25,6 +26,7 @@ def available_detectors(routes):
     return result
 
 
+# 校验并规范化上游服务地址。
 def endpoint(value: str, *, local: bool = False) -> str:
     url = urlsplit(value)
     if (
@@ -37,6 +39,7 @@ def endpoint(value: str, *, local: bool = False) -> str:
     return value.rstrip("/")
 
 
+# 从指定环境变量读取密钥。
 def secret(name: str | None) -> str | None:
     if name is None:
         return None
@@ -46,6 +49,7 @@ def secret(name: str | None) -> str | None:
     return value
 
 
+# 校验超时配置值。
 def timeout_value(value: float) -> float:
     if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
         raise ValueError("Timeout must be finite and positive")
@@ -94,6 +98,7 @@ class Route:
         object.__setattr__(self, "gate3_policies", tuple(self.gate3_policies))
         object.__setattr__(self, "semantic_refs", tuple(self.semantic_refs))
 
+    # 判断路由是否启用语义检测。
     @property
     def gate3_enabled(self):
         return bool(self.gate3_policies or self.semantic_refs)
@@ -129,6 +134,7 @@ class Settings:
     gate3: Gate3Settings = Gate3Settings()
 
 
+# 从 JSON 文件读取路由及检测器配置，返回 Settings 对象。
 def load_settings(path: str | Path) -> Settings:
     with Path(path).open(encoding="utf-8") as source:
         data = json.load(source)

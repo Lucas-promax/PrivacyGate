@@ -1,4 +1,5 @@
 """代码托管、构建、包仓库。"""
+# 定义代码托管、持续集成和软件包仓库的凭据规则。
 from ..schema import token as t, assignment as a
 
 RULES = tuple(

@@ -38,6 +38,7 @@ class GatewayService:
         self.reviews = RequestReviews()
         self.runtime = Runtime(profiles.root)
 
+    # 根据账号和模型别名创建会话，返回会话记录。
     def create_session(self, profile_id, body):
         if not isinstance(body, dict) or body.keys() != {"model"} or not isinstance(body["model"], str):
             raise invalid("A model alias is required.")
@@ -45,12 +46,14 @@ class GatewayService:
         alias = profile.resolve_alias(body["model"])
         return self.profiles.db(profile.id).create_session(alias, profile.route_version(alias))
 
+    # 分页查询指定账号会话的占位符映射摘要。
     def session_mappings(self, profile_id, session_id, limit, offset):
         profile = self.profiles.get(profile_id)
         db = self.profiles.db(profile.id)
         db.check_session(session_id)
         return self.mappings.summaries(profile, db, session_id, limit, offset)
 
+    # 接收聊天请求及账号、会话信息，返回处理后的回复和实际映射模式。
     def complete(self, body: dict, request_id: str | None = None, *,
                  profile_id: str | None = None, session_id: str | None = None, disconnected=None, notices=None,
                  emit=None, client="Harness", file_edits=False):
@@ -62,6 +65,7 @@ class GatewayService:
             selected = selected_gateway(self, profile)
             return selected._complete(profile, body, request_id, session_id, job, notices, emit, file_edits)
 
+    # 执行隐私检测、上游转发、回复还原及审计记录的完整流程。
     def _complete(self, profile: Profile, body, request_id, session_id, job, notices, emit, file_edits):
         disconnected = job
         history = History(self.accounts, profile.id) if self.accounts else None

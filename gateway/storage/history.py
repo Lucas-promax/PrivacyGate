@@ -18,6 +18,7 @@ class History:
         self.vault = accounts.vault
         self.profile = profile
 
+    # 读取或更新账号的历史记录保存模式与保留天数。
     def options(self, data=None):
         with self.db.connect() as db:
             if data is not None:
@@ -30,11 +31,13 @@ class History:
             saved = json.loads(row[0]) if row else DEFAULT
             return {key: saved[key] for key in DEFAULT}
 
+    # 按历史保留设置清理记录。
     def prune(self):
         cutoff = time() - self.options()["days"] * 86400
         with self.db.connect() as db:
             db.execute("DELETE FROM history WHERE kind='task' AND at < ?", (cutoff,))
 
+    # 将指定类型和 ID 的历史详情加密保存，并写入摘要。
     def save(self, kind, key, summary, content):
         if not re.fullmatch("[0-9a-f]{32}", key):
             raise invalid("Invalid history ID.")
@@ -45,6 +48,7 @@ class History:
             db.execute("INSERT OR REPLACE INTO history VALUES (?,?,?,?,?)",
                        (kind, key, time(), json.dumps(summary), payload))
 
+    # 根据保存模式写入任务指标和允许保存的推理数据。
     def record(self, job, mode, trace, fallback, archive):
         current = self.options()["mode"]
         mode = MODES[min(MODES.index(mode), MODES.index(current))]
@@ -65,12 +69,14 @@ class History:
                     content["stages"][key] = json.dumps(value, ensure_ascii=False, indent=2)
         self.save("task", job.key, dict(job.snapshot(), stage=job.action, mode=mode), content)
 
+    # 分页查询账号的推理历史列表。
     def rows(self, kind, offset):
         self.prune()
         with self.db.connect() as db:
             return [json.loads(row[0]) for row in db.execute(
                 "SELECT summary FROM history WHERE kind=? ORDER BY at DESC LIMIT 200 OFFSET ?", (kind, offset))]
 
+    # 读取单条推理历史的详细信息。
     def read(self, kind, key):
         self.prune()
         with self.db.connect() as db:
@@ -84,10 +90,12 @@ class History:
             raise GatewayError(503, "storage_error", "Unable to unlock history.") from None
         return {**json.loads(row[0]), "detail": content}
 
+    # 删除指定的历史任务记录。
     def delete_tasks(self, keys):
         with self.db.connect() as db:
             db.executemany("DELETE FROM history WHERE kind='task' AND id=?", [(key,) for key in keys])
 
+    # 按记录类型和 ID 删除历史记录，支持删除该类型的全部记录。
     def delete(self, kind, key):
         with self.db.connect() as db:
             db.execute("DELETE FROM history WHERE kind=? AND (id=? OR ?='all')", (kind, key, key))

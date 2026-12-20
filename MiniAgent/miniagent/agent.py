@@ -35,6 +35,7 @@ class ChatClient:
         self.transport = transport
         self.fallback = ""
 
+    # 构建模型 API 请求头并附加所需凭据。
     def headers(self):
         key = api_key(self.config)
         headers = {"Authorization": f"Bearer {key}"} if key else {}

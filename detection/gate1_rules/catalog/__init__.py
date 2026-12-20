@@ -1,3 +1,4 @@
+# 汇总各类别规则，形成统一的本地检测规则目录。
 from .cloud import RULES as CLOUD
 from .development import RULES as DEVELOPMENT
 from .services import RULES as SERVICES

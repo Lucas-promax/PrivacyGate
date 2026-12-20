@@ -1,4 +1,5 @@
 """云基础设施凭证：本地格式检测，不执行远程验证。"""
+# 定义云平台访问密钥及相关凭据的匹配规则。
 from ..schema import assignment as a, token as t
 
 RULES = (

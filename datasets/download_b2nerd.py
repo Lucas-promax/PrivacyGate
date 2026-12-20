@@ -38,6 +38,7 @@ TOTALS = {"NER_en": 25403, "NER_zh": 26504}
 MEMBERS = tuple(f"B2NERD/{group}/{name}/train.json" for group, names in SOURCES.items() for name in names)
 
 
+# 请求远程文件中指定字节范围的数据。
 def fetch_range(start, stop):
     data = bytearray()
     for _ in range(4):
@@ -59,6 +60,7 @@ def fetch_range(start, stop):
     raise OSError(f"Incomplete ZIP range {start}:{stop}")
 
 
+# 下载包含指定训练数据的归档文件。
 def fetch_selected_archive(path):
     # Store the central directory at its original offset, leaving unrelated entries sparse.
     with path.open("w+b") as stream:
@@ -76,6 +78,7 @@ def fetch_selected_archive(path):
                 stream.write(data)
 
 
+# 从归档中提取所需的 B2NERD 数据。
 def extract(archive_path, stage):
     totals = dict.fromkeys(SOURCES, 0)
     files = {}
@@ -100,6 +103,7 @@ def extract(archive_path, stage):
     }
 
 
+# 检查本地数据是否与清单一致。
 def matches_manifest(target, manifest):
     existing = {path.relative_to(target).as_posix(): path for path in target.rglob("*.json")}
     files = manifest["files"]
@@ -109,6 +113,7 @@ def matches_manifest(target, manifest):
     )
 
 
+# 检查现有数据并下载、校验所需训练数据。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, help="Use a local copy of the release ZIP")

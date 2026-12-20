@@ -23,6 +23,7 @@ def load_settings():
     return data
 
 
+# 判断模型服务地址是否指向本机。
 def is_loopback(config):
     return urlsplit(config.get("base_url", "")).hostname in {"127.0.0.1", "::1", "localhost"}
 

@@ -19,12 +19,14 @@ class ScanReport:
     rows: list = field(default_factory=list)
     issues: list = field(default_factory=list)
 
+    # 统计指定原因导致的跳过文件。
     def skip(self, name, reason):
         self.skipped += 1
         if len(self.issues) < MAX_ROWS:
             self.issues.append((name, reason))
 
 
+# 遍历本地仓库中的文件执行规则检测，返回扫描报告。
 def scan_repository(target, *, cancelled=lambda: False, progress=None):
     root = Path(target).expanduser().absolute()
     if root.is_symlink() or not (root.is_dir() or root.is_file()):

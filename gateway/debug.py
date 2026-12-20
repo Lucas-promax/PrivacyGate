@@ -14,6 +14,7 @@ MAX_STAGE_CHARS = 24000
 MAX_FINDINGS = 100
 
 
+# 截取用于调试展示的文本片段。
 def excerpt(text, limit):
     return text if len(text) <= limit else text[:limit] + "\n… [truncated]"
 
@@ -26,11 +27,13 @@ class Trace:
     omitted_findings: int = 0
     reply: dict | None = None
 
+    # 保存指定处理阶段的调试数据。
     def put(self, stage, value):
         if stage == "returned":
             self.reply = value
         self.stages[stage] = excerpt(json.dumps(value, ensure_ascii=False, indent=2), MAX_STAGE_CHARS)
 
+    # 记录检测命中的位置和类型等信息。
     def hit(self, gate, kind, value, entity_type=None, restorable=None, offset=None):
         if len(self.findings) >= MAX_FINDINGS:
             self.omitted_findings += 1
@@ -45,6 +48,7 @@ class DebugTraces:
         self._records = OrderedDict()
         self._lock = Lock()
 
+    # 清理过期调试记录。
     def _prune(self, now):
         self._enabled = {profile: until for profile, until in self._enabled.items() if until > now}
         expired = [key for key in self._records if key[0] not in self._enabled]
@@ -55,6 +59,7 @@ class DebugTraces:
         with self._lock:
             self._prune(monotonic())
 
+    # 查询或修改账号的调试抓取设置。
     def settings(self, profile, enabled=None):
         now = monotonic()
         with self._lock:
@@ -70,11 +75,13 @@ class DebugTraces:
             return {"enabled": profile in self._enabled,
                     "remaining_seconds": round(max(0, self._enabled.get(profile, now) - now))}
 
+    # 检查当前账号是否启用调试抓取。
     def begin(self, profile):
         with self._lock:
             self._prune(monotonic())
             return self._enabled.get(profile)
 
+    # 保存本次请求的调试记录。
     def save(self, profile, request, generation, trace, *, action, hits, mapping_mode, session_id):
         with self._lock:
             self._prune(monotonic())
@@ -87,6 +94,7 @@ class DebugTraces:
             while len(self._records) > MAX_TRACES:
                 self._records.popitem(last=False)
 
+    # 查询指定账号和请求对应的调试记录。
     def get(self, profile, request, *, export=False):
         with self._lock:
             self._prune(monotonic())

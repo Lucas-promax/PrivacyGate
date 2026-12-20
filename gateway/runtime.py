@@ -16,6 +16,7 @@ LIMITS = {"detect": 1, "upstream": 1, "queue": 64, "timeout": 120}
 MAXIMUM = {"detect": 16, "upstream": 64, "queue": 256, "timeout": 1800}
 
 
+# 记录指定检测阶段的执行耗时。
 @contextmanager
 def measure(gate):
     job = CURRENT.get()
@@ -43,12 +44,14 @@ class Runtime:
         self.file = RotatingFileHandler(root / "runtime.log", maxBytes=1048576, backupCount=3, encoding="utf8")
         self.log(None, "gateway", "started")
 
+    # 保存账号范围内的运行日志。
     def log(self, owner, module, event, key="", level="INFO"):
         row = dict(at=int(time()), module=module, event=event, id=key, level=level)
         with self.cv:
             self.events.append((owner, row))
             self.file.handle(logging.makeLogRecord({"msg": json.dumps(row)}))
 
+    # 更新任务调度与资源限制配置。
     def configure(self, data):
         if not isinstance(data, dict) or data.keys() != LIMITS.keys() or any(
                 type(v) is not int or not 1 <= v <= MAXIMUM[k] for k, v in data.items()):
@@ -59,6 +62,7 @@ class Runtime:
             self.cv.notify_all()
             self.log(None, "scheduler", "limits_updated")
 
+    # 返回当前任务及运行负载的监控数据。
     def snapshot(self, owner):
         with self.cv:
             return dict(limits=self.limits, busy=dict(self.busy), waiting=len(self.waiting),
@@ -66,6 +70,7 @@ class Runtime:
                         events=[e for p, e in self.events if p in (None, owner)][-500:],
                         recent=[r for p, r in self.recent if p == owner])
 
+    # 请求取消指定账号的任务。
     def cancel(self, owner, key):
         with self.cv:
             job = self.jobs.get(key)
@@ -74,6 +79,7 @@ class Runtime:
             job.cancel.set()
             self.cv.notify_all()
 
+    # 创建任务上下文并管理任务生命周期。
     @contextmanager
     def job(self, owner, key, client, session=None, stop=None, *, admit=True):
         job = Job(self, owner, key, client, session, stop)
@@ -116,6 +122,7 @@ class Job:
         self.lease = None
         self.partial = []
 
+    # 返回当前任务的状态和性能指标。
     def snapshot(self):
         with self.pool.cv:
             now = monotonic()
@@ -128,12 +135,14 @@ class Job:
                         times={k: round(v) for k, v in times.items()},
                         gates={k: round(v, 2) for k, v in self.gates.items()})
 
+    # 检查任务是否取消或客户端是否断开。
     def check(self):
         if self.stop.is_set():
             raise GatewayError(408, "review_expired", "The client disconnected.")
         if self.cancel.is_set():
             raise GatewayError(408, "cancelled", "Task cancelled.")
 
+    # 更新任务的运行阶段和相关状态。
     def change(self, stage):
         now = monotonic()
         if self.stage:
@@ -142,6 +151,7 @@ class Job:
         if stage:
             self.pool.log(self.owner, "scheduler", stage, self.key)
 
+    # 释放当前阶段占用的调度资源。
     def leave(self):
         with self.pool.cv:
             if self.stage in ("detect", "upstream"):
@@ -152,6 +162,7 @@ class Job:
             self.change("")
             self.pool.cv.notify_all()
 
+    # 为后台检测保留工作资源，返回释放回调。
     def reserve_worker(self):
         # A timed-out model call keeps the slot, even if this request later
         # acquires a different slot to validate incoming tool arguments.
@@ -170,9 +181,11 @@ class Job:
                     self.pool.cv.notify_all()
         return release
 
+    # 判断任务是否已取消或断开。
     def is_set(self):
         return self.cancel.is_set() or self.stop.is_set()
 
+    # 进入指定阶段并按调度限制等待资源。
     def enter(self, stage):
         p = self.pool
         with p.cv:
@@ -203,6 +216,7 @@ class Job:
                 p.waiting.remove(self)
                 p.cv.notify_all()
 
+    # 判断同一会话是否存在阻塞当前任务的操作。
     def session_blocked(self):
         if self.session:
             for job in self.pool.jobs.values():

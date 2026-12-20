@@ -14,6 +14,7 @@ from .upstream.utils import convert_example
 MAX_LENGTH = 160
 
 
+# 根据预测及真实结果数量计算精确率、召回率和 F1。
 def metrics(counts):
     tp, predicted, gold = counts
     return {
@@ -24,6 +25,7 @@ def metrics(counts):
     }
 
 
+# 对评测样本进行实体抽取并统计各组指标。
 @paddle.no_grad()
 def evaluate(model, tokenizer, rows):
     counts = defaultdict(lambda: [0, 0, 0])
@@ -51,6 +53,7 @@ def evaluate(model, tokenizer, rows):
     return {key: metrics(value) for key, value in sorted(counts.items())}, samples
 
 
+# 加载指定 UIE 模型检查点并输出评测结果。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", type=Path, required=True)

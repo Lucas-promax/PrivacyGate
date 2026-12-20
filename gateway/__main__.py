@@ -16,6 +16,7 @@ from .config import load_settings
 from .errors import GatewayError
 
 
+# 解析网关启动参数，初始化配置和依赖并启动 HTTP 服务。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", help="Existing single-user settings to import on first run")

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from huggingface_hub import hf_hub_download
 
 
+# 下载 RedacBench 原始 JSON 数据并执行校验。
 def main():
     project = Path(__file__).resolve().parents[1]
     destination = Path(__file__).resolve().parent / "RedacBench" / "dataset.json"

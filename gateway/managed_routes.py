@@ -15,6 +15,7 @@ class ManagedRoutes:
         self.profiles = accounts.profiles
         self._lock = Lock()
 
+    # 验证并保存指定账号的上游路由配置。
     def update(self, profile_id, alias, body):
         allowed = {"base_url", "model", "api_key", "level", "mode", "policies", "semantic_refs",
                    "timeout", "tool_calls"}
@@ -74,6 +75,7 @@ class ManagedRoutes:
                 db.delete_upstream_key(old.credential_id)
             return self.summary(alias, updated.route(alias))
 
+    # 将指定路由设为当前模型。
     def activate(self, profile_id, body):
         if not isinstance(body, dict) or body.keys() != {"alias"} or not isinstance(body["alias"], str):
             raise invalid("Supply a route alias.")
@@ -84,6 +86,7 @@ class ManagedRoutes:
             self.profiles.update(profile_id, {"active_route": alias, "config_version": profile.config_version})
         return {"active_route": alias}
 
+    # 删除指定账号的一条上游路由。
     def remove(self, profile_id, alias):
         with self._lock:
             profile = self.profiles.get(profile_id, active=True)
@@ -97,6 +100,7 @@ class ManagedRoutes:
                 self.profiles.db(profile_id).delete_upstream_key(old.credential_id)
         return {"active_route": active}
 
+    # 返回用于管理界面的路由摘要。
     @staticmethod
     def summary(alias, route):
         return {

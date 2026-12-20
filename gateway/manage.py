@@ -15,6 +15,7 @@ class Menu:
         self.client = client
         self.identity = None
 
+    # 向运行中的网关发送管理请求并返回响应。
     def call(self, method, path, data=None):
         headers = {"Authorization": f"Bearer {self.identity['token']}"} if self.identity else {}
         try:
@@ -31,6 +32,7 @@ class Menu:
             raise GatewayError(response.status_code, "management_error", message)
         return payload
 
+    # 交互式登录本地账号。
     def sign_in(self, register=False):
         username = input("用户名：").strip()
         password = getpass("密码：")
@@ -41,6 +43,7 @@ class Menu:
             self.call("POST", "/auth/register", body)
         self.identity = self.call("POST", "/auth/login", body)
 
+    # 查询并展示账号的上游路由。
     def view_routes(self):
         result = self.call("GET", "/account/routes")
         if not result["routes"]:
@@ -52,6 +55,7 @@ class Menu:
                   f"等级 {route['level']}  {route['mode']}  {key_status}")
         return result
 
+    # 交互式填写并保存路由配置。
     def edit_route(self):
         result = self.view_routes()
         alias = input("输入新别名或已有别名：").strip()
@@ -82,12 +86,14 @@ class Menu:
         self.call("PUT", f"/account/routes/{quote(alias, safe='')}", body)
         print("上游已保存。")
 
+    # 切换当前使用的上游路由。
     def activate(self):
         self.view_routes()
         alias = input("设为当前上游的别名：").strip()
         self.call("POST", "/account/active-route", {"alias": alias})
         print(f"当前上游已切换到 {alias}。Harness 的模型填 default。")
 
+    # 删除选定路由。
     def remove_route(self):
         self.view_routes()
         alias = input("输入要移除的上游别名：").strip()
@@ -95,6 +101,7 @@ class Menu:
             self.call("DELETE", f"/account/routes/{quote(alias, safe='')}")
             print("上游已移除。")
 
+    # 创建客户端接入令牌。
     def create_token(self):
         label = input("接入令牌用途 [MiniAgent]：").strip() or "MiniAgent"
         token = self.call("POST", "/account/tokens", {"label": label})
@@ -106,6 +113,7 @@ class Menu:
         }}
         print(json.dumps(config, ensure_ascii=False, indent=2))
 
+    # 撤销选中的接入令牌。
     def revoke_token(self):
         items = self.call("GET", "/account/tokens")["tokens"]
         for token in items:
@@ -118,6 +126,7 @@ class Menu:
         else:
             print("没有接入令牌。")
 
+    # 查询并输出审计事件。
     def audit(self):
         result = self.call("GET", f"/admin/profiles/{self.identity['profile_id']}/audit?limit=10")
         if not result["events"]:
@@ -126,11 +135,13 @@ class Menu:
             print(f"{event['request_id']}  {event['model'] or '-'}  {event['action']}  "
                   f"{event['elapsed_ms']} ms  {event['hits']}")
 
+    # 退出当前账号。
     def sign_out(self):
         if self.identity:
             self.call("POST", "/auth/logout")
             self.identity = None
 
+    # 请求网关预热当前路由的检测器。
     def warmup(self):
         result = self.call("POST", "/account/warmup")
         if result["auto_detectors"]:
@@ -138,6 +149,7 @@ class Menu:
         else:
             print("网关配置为手动启动检测器。")
 
+    # 运行终端管理菜单的交互循环。
     def run(self):
         self.call("GET", "/health")
         actions = {"1": self.view_routes, "2": self.edit_route, "3": self.activate,
@@ -170,6 +182,7 @@ class Menu:
                 print(error)
 
 
+# 解析命令行参数并启动管理菜单。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8787)

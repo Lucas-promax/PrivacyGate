@@ -18,6 +18,7 @@ class PrivacyPreview:
         self._contexts = OrderedDict()
         self._lock = Lock()
 
+    # 清理过期的预览上下文。
     def _prune(self):
         now = monotonic()
         while self._contexts and next(iter(self._contexts.values()))[0] <= now:
@@ -27,16 +28,19 @@ class PrivacyPreview:
         with self._lock:
             self._prune()
 
+    # 清除指定账号的预览记录。
     def clear(self, login):
         with self._lock:
             self._contexts.pop(login, None)
 
+    # 校验预览请求中的文本字段。
     @staticmethod
     def _text(text):
         if not isinstance(text, str) or not 1 <= len(text) <= 8000 or not text.strip():
             raise invalid("Preview text must contain 1–8000 characters.")
         return text
 
+    # 利用实际隐私检测流程生成出站脱敏预览。
     def send(self, gateway, identity, body):
         if not isinstance(body, dict) or "text" not in body:
             raise invalid("Supply test text and a preview policy.")
@@ -96,6 +100,7 @@ class PrivacyPreview:
             result["preview_id"] = preview_id
         return result
 
+    # 使用预览上下文还原模拟回复中的占位符。
     def receive(self, gateway, identity, body):
         if not isinstance(body, dict) or body.keys() != {"preview_id", "text"}:
             raise invalid("Supply a preview ID and reply text.")

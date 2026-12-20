@@ -20,16 +20,19 @@ STATES = dict(ACTIONS, detect="隐私检测", upstream="上游推理", wait_dete
               review="人工确认", restore="回填", queue_full="队列已满", queue_timeout="排队超时", cancelled="已取消")
 
 
+# 将结构化数据转换为易读的格式化文本。
 def pretty(data):
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 
+# 将任务性能指标转换为界面展示数据。
 def metrics(data):
     limits, busy = data["limits"], data["busy"]
     return (f'检测  {busy.get("detect", 0)} / {limits["detect"]}      上游  {busy.get("upstream", 0)} / {limits["upstream"]}'
             f'      排队  {data["waiting"]} / {limits["queue"]}')
 
 
+# 创建具有限制范围的数值输入控件。
 def spin(maximum):
     box = QSpinBox()
     box.setRange(1, maximum)
@@ -62,6 +65,7 @@ class HistoryPage:
             button("删除选中项", self.delete), button("清空任务历史", lambda: self.delete(True)))
         self.clear()
 
+    # 清空历史任务页面状态。
     def clear(self):
         self.load_id = object()
         self.items = []
@@ -71,6 +75,7 @@ class HistoryPage:
         self.days.setValue(30)
         self.filter()
 
+    # 加载账号的推理历史及保存设置。
     def enter(self):
         def loaded(data):
             self.mode.setCurrentIndex(MODES.index(data["mode"]))
@@ -78,6 +83,7 @@ class HistoryPage:
         self.app.request("GET", "/account/history", callback=loaded)
         self.load()
 
+    # 保存推理历史记录配置。
     def save(self):
         data = dict(mode=MODES[self.mode.currentIndex()], days=self.days.value())
         def saved(_):
@@ -85,6 +91,7 @@ class HistoryPage:
             self.load()
         self.app.request("PUT", "/account/history", body=data, callback=saved)
 
+    # 查询并显示历史任务列表。
     def load(self, delta=0):
         offset = max(0, self.offset+delta)
         load_id = self.load_id = object()
@@ -103,6 +110,7 @@ class HistoryPage:
             self.filter()
         self.app.request("GET", f"/account/history/task?offset={offset}", callback=show)
 
+    # 根据筛选条件更新可见历史记录。
     def filter(self, *_):
         old = getattr(self, "visible", [])
         index = self.grid.currentRow()
@@ -124,6 +132,7 @@ class HistoryPage:
         elif self.grid.currentRow() != target:
             self.grid.selectRow(target)
 
+    # 加载选中的任务历史详情。
     def select(self, i, *_):
         self.record = None
         self.detail.clear()
@@ -141,6 +150,7 @@ class HistoryPage:
             self.detail.setPlainText("\n\n".join(parts))
         self.app.request("GET", "/account/history/task/"+key, callback=show)
 
+    # 展示选定任务各处理阶段的数据差异。
     def diff(self):
         if not self.record:
             return
@@ -151,15 +161,18 @@ class HistoryPage:
                 changes.extend(unified_diff(stages[a].splitlines(), stages[b].splitlines(), a, b, lineterm=""))
         self.detail.setPlainText("\n".join(changes) or "没有可对照的变化。完整记录可查看请求和回复差异。")
 
+    # 将选中历史任务交给仪表盘回放。
     def replay(self):
         if self.record:
             self.app.navigate("demo")
             self.app.workbench.dashboard.replay(self.record)
 
+    # 将选中任务详情导出到本地文件。
     def export(self):
         if self.record:
             save_dialog(self.app, "task-"+self.record["id"]+".json", self.record)
 
+    # 删除选中的历史任务记录。
     def delete(self, all_rows=False):
         keys = [self.visible[i.row()]["id"] for i in self.grid.selectionModel().selectedRows()]
         if not all_rows and not keys:
@@ -228,6 +241,7 @@ class Workbench:
         self.cpu = None
         self.clear()
 
+    # 清理当前工作台的监控状态。
     def clear(self):
         if self.gpu.state() != QProcess.NotRunning:
             self.gpu.kill()
@@ -252,6 +266,7 @@ class Workbench:
         self.initial = True
         self.pending = False
 
+    # 进入运行监控页面并刷新数据。
     def enter(self, key):
         if key == "history":
             self.history.enter()
@@ -261,15 +276,18 @@ class Workbench:
             self.initial = True
         self.poll()
 
+    # 提交任务调度配置。
     def configure(self):
         self.app.request("PUT", "/account/runtime", body={k: v.value() for k, v in self.limits.items()},
                          callback=lambda _: self.app.notice("已更新全局调度参数。"))
 
+    # 请求取消选中的任务。
     def cancel(self):
         i = self.jobs.currentRow()
         if 0 <= i < len(self.active):
             self.app.request("DELETE", "/account/runtime/"+self.active[i]["id"])
 
+    # 定期获取当前运行任务及资源信息。
     def poll(self):
         if self.pending or not self.app.can_manage or self.app.closing:
             return
@@ -278,6 +296,7 @@ class Workbench:
         self.pending = True
         self.app.request("GET", "/account/runtime", callback=self.update, settled=lambda: setattr(self, "pending", False))
 
+    # 根据网关返回的状态刷新监控界面。
     def update(self, data):
         recent = data["recent"]
         jobs = data["jobs"]
@@ -312,10 +331,12 @@ class Workbench:
             self.filter()
         self.activity.setPlainText("\n".join(self.format(e) for e in reversed(data["events"][-30:])))
 
+    # 将单条运行日志格式化为带时间、等级和模块的文本。
     @staticmethod
     def format(e):
         return f'{date_time(e["at"])}   {e["level"]:<6}  {e["module"]:<12}  {e["id"]}   {STATES.get(e["event"],e["event"])}'
 
+    # 根据条件筛选运行日志。
     def filter(self, *_):
         self.filtered = [e for e in self.events if (not self.level.currentIndex() or e["level"] == self.level.currentText())
                          and (not self.module.currentIndex() or e["module"] == self.module.currentText())
@@ -323,14 +344,17 @@ class Workbench:
         self.lines.setPlainText("\n".join(map(self.format, self.filtered)))
         self.lines.verticalScrollBar().setValue(self.lines.verticalScrollBar().maximum())
 
+    # 导出当前监控数据。
     def export(self):
         save_dialog(self.app, "runtime.json", self.filtered)
 
+    # 读取本地 GPU 资源信息。
     def gpu_read(self, *_):
         text = bytes(self.gpu.readAllStandardOutput()).decode(errors="replace").strip()
         if text:
             self.gpu_text = "GPU % · 已用 / 总显存 MiB   "+text
 
+    # 更新系统资源监控的展示。
     def resources(self):
         if self.gpu.state() == QProcess.NotRunning:
             self.gpu.start("nvidia-smi", ["--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"])

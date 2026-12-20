@@ -22,10 +22,12 @@ class AgentPage:
         QVBoxLayout(self.popup).setContentsMargins(0, 0, 0, 0)
         self.popup.finished.connect(self.dock)
 
+    # 返回网关管理界面。
     def back(self):
         self.popup.close()
         self.app.navigate("overview")
 
+    # 将嵌入的 MiniAgent 窗口独立显示。
     def detach(self):
         if self.popup.isVisible():
             self.popup.close()
@@ -36,16 +38,19 @@ class AgentPage:
         self.popup.show()
         self.app.navigate("overview")
 
+    # 将独立 MiniAgent 窗口重新嵌入主界面。
     def dock(self, *_):
         self.layout.addWidget(self.panel)
         self.panel.pop.setText("独立窗口 ↗")
         self.panel.show()
 
+    # 初始化或显示 MiniAgent 页面。
     def enter(self):
         if self.popup.isVisible():
             self.popup.close()
         self.panel.enter()
 
+    # 建立 MiniAgent 与当前账号网关的接入配置。
     def connect(self):
         if self.panel.process:
             return
@@ -56,6 +61,7 @@ class AgentPage:
             return
         self.app.request("GET", "/account/routes", callback=self.offer)
 
+    # 提供当前网关的连接配置选项。
     def offer(self, data):
         routes = [r for r in data["routes"] if r["tool_calls"]]
         if not routes:
@@ -99,6 +105,7 @@ class AgentPage:
             self.panel.status.setText("已连接 "+name)
         self.app.request("POST", "/account/tokens", body={"label": "MiniAgent GUI"}, callback=created)
 
+    # 在主窗口关闭时停止 MiniAgent 任务并关闭独立窗口。
     def clear(self):
         if self.app.closing:
             self.panel.stop()

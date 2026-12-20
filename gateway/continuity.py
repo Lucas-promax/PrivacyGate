@@ -24,6 +24,7 @@ class BestEffortContext(PrivacyContext):
     deadline = None
     partial = False
 
+    # 检查检测时间预算，超时则抛出异常。
     def check_deadline(self):
         if self.deadline and monotonic() >= self.deadline:
             raise DetectionTimeout()
@@ -33,6 +34,7 @@ class BestEffortContext(PrivacyContext):
         self.check_deadline()
         return super()._analyze(text, kind)
 
+    # 在时间限制内执行字段处理，必要时标记部分脱敏状态。
     def transform(self, text, kind, *, outgoing, **kwargs):
         self.check_deadline()
         try:
@@ -70,6 +72,7 @@ class Continuity:
         # An unresponsive native call must not consume unlimited threads or starve L1.
         self.slots = {level: BoundedSemaphore(8) for level in BUDGET}
 
+    # 在受限后台线程中执行检测操作，返回结果或抛出超时异常。
     def run(self, level, operation, seconds):
         slot = self.slots[level]
         if not slot.acquire(blocking=False):
@@ -107,6 +110,7 @@ class Continuity:
             raise DetectionTimeout() from None
         return result.result(timeout=seconds)
 
+    # 在允许连续服务的策略下逐级尝试检测，返回外发请求、上下文及降级状态。
     def request(self, gateway, body, route, mapping, trace, disconnected, *, file_edits=False):
         highest = 3 if route.gate3_policies else 2 if route.gate2 else 1
         values = mapping.values() if mapping else None
@@ -156,6 +160,7 @@ class Continuity:
                 status = f"l{level}"
             return forwarded, context, status
 
+    # 尝试还原并校验上游回复，必要时返回降级结果。
     def response(self, chat, payload, alias, context):
         # Never retry the upstream or execute a tool with unverified arguments.
         for level in ([2, 1] if context.route.gate2 else [1]):

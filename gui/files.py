@@ -10,6 +10,7 @@ from gateway.http_json import reject_constant, unique_object
 from gateway.storage.persistence import LIMIT, encode
 
 
+# 读取并验证本地导入文件的数据。
 def read_data(path):
     path = Path(path)
     if not path.is_file():
@@ -28,6 +29,7 @@ def read_data(path):
     return result
 
 
+# 将导出数据写入指定本地文件。
 def write_data(path, data):
     path = Path(path)
     if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -45,6 +47,7 @@ def write_data(path, data):
             temp.unlink(missing_ok=True)
 
 
+# 打开文件保存对话框并处理写入结果。
 def save_dialog(app, name, data):
     epoch = app.epoch
     path = QFileDialog.getSaveFileName(app, "保存到本机（文件可能包含隐私）", name, "JSON 文件 (*.json)")[0]
@@ -58,11 +61,13 @@ def save_dialog(app, name, data):
     app.notice(f"已保存到 {path}")
 
 
+# 请求网关生成账号导出数据并保存到本地。
 def export_account(app, kind):
     app.request("GET", f"/account/{kind}", timeout=60000,
                 callback=lambda data: save_dialog(app, f"privacygate-{kind}.json", data))
 
 
+# 读取本地账号导入数据并提交网关恢复流程。
 def import_account(app):
     epoch = app.epoch
     path = QFileDialog.getOpenFileName(app, "选择用户数据或备份", "", "JSON 文件 (*.json)")[0]

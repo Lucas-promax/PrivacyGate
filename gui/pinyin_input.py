@@ -34,6 +34,7 @@ class PinyinInput(QObject):
         app.installEventFilter(self)
         app.focusChanged.connect(self.focus_changed)
 
+    # 切换应用内拼音输入功能。
     def toggle(self):
         if self.pending:
             self.commit(self.pending)
@@ -41,11 +42,13 @@ class PinyinInput(QObject):
         self.chinese = not self.chinese
         self.mode_changed.emit()
 
+    # 根据焦点控件更新输入法状态。
     def focus_changed(self, old, new):
         if self.target is not None and self.target is not new:
             self.cancel()
         self.shift_only = False
 
+    # 拦截输入事件并处理拼音组合及候选选择。
     def eventFilter(self, watched, event):
         if self.sending_event or not self.local:
             return False
@@ -130,6 +133,7 @@ class PinyinInput(QObject):
         self.commit(self.options[0] if self.options else self.pending)
         return False
 
+    # 根据当前拼音获取候选词。
     def candidates(self, pinyin):
         if self.params is None:
             from Pinyin2Hanzi import DefaultDagParams
@@ -160,6 +164,7 @@ class PinyinInput(QObject):
                     options.setdefault("".join(result.path), None)
         return list(options)
 
+    # 更新拼音预编辑文本和候选项。
     def update_composition(self):
         self.page = 0
         try:
@@ -173,6 +178,7 @@ class PinyinInput(QObject):
         self.send_event(QInputMethodEvent(self.pending, []))
         self.show_candidates()
 
+    # 向目标输入控件发送输入法事件。
     def send_event(self, event):
         self.sending_event = True
         try:
@@ -180,11 +186,13 @@ class PinyinInput(QObject):
         finally:
             self.sending_event = False
 
+    # 取消当前拼音组合输入。
     def cancel(self):
         if self.target is not None:
             self.send_event(QInputMethodEvent())
         self.reset()
 
+    # 将选中的候选词提交到目标输入框。
     def commit(self, text):
         if self.target is not None:
             event = QInputMethodEvent()
@@ -192,6 +200,7 @@ class PinyinInput(QObject):
             self.send_event(event)
         self.reset()
 
+    # 重置拼音输入状态。
     def reset(self):
         self.target = None
         self.pending = ""
@@ -202,6 +211,7 @@ class PinyinInput(QObject):
             self.panel.deleteLater()
             self.panel = None
 
+    # 展示当前拼音对应的候选词面板。
     def show_candidates(self):
         if self.panel is not None:
             self.panel.hide()

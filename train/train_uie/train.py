@@ -9,6 +9,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 UPSTREAM = Path(__file__).resolve().parent / "upstream" / "finetune.py"
 
 
+# 解析训练参数，设置本地模型及数据路径并启动 UIE 微调程序。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", type=Path, required=True, help="Training UIE JSONL")

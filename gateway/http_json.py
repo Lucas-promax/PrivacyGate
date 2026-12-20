@@ -10,10 +10,12 @@ from .errors import GatewayError, invalid
 MAX_REQUEST_BYTES = 1024 * 1024
 
 
+# 拒绝 JSON 中的非标准数值常量。
 def reject_constant(_):
     raise ValueError("Nonfinite JSON number")
 
 
+# 将键值对转换成字典并拒绝重复键。
 def unique_object(pairs):
     value = {}
     for key, item in pairs:
@@ -23,6 +25,7 @@ def unique_object(pairs):
     return value
 
 
+# 读取并验证 HTTP 请求中的 JSON 数据。
 async def read_json(request: Request, limit: int = MAX_REQUEST_BYTES):
     content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if content_type != "application/json":
@@ -41,6 +44,7 @@ async def read_json(request: Request, limit: int = MAX_REQUEST_BYTES):
         raise invalid("The request must contain a valid JSON body.") from None
 
 
+# 注册统一的协议错误响应处理器。
 def install_errors(app: FastAPI):
     @app.exception_handler(GatewayError)
     async def gateway_error(request: Request, error: GatewayError):

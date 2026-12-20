@@ -27,6 +27,7 @@ EDITABLE = {
 }
 
 
+# 通过临时文件写入 JSON 并原子替换目标文件。
 def atomic_json(path: Path, data: dict):
     file = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
     temporary = Path(file.name)
@@ -41,6 +42,7 @@ def atomic_json(path: Path, data: dict):
         temporary.unlink(missing_ok=True)
 
 
+# 校验配置字符串并返回合法值。
 def string(value, name: str, *, optional=False):
     if value is None and optional:
         return None
@@ -66,6 +68,7 @@ class Profile:
     gate3_failure: str = "manual"
     detector_models: dict[str, str] = field(default_factory=dict)
 
+    # 从原始配置构造并校验账号 Profile 对象。
     @classmethod
     def parse(cls, key: str, version: int, data: dict):
         if not isinstance(data, dict) or data.keys() - EDITABLE:
@@ -118,11 +121,13 @@ class Profile:
         return cls(key, version, name, routes, enabled, workspace, retention, mode, ttl, key_env,
                    active_route, library, gate3_failure, models)
 
+    # 将客户端模型别名解析为实际路由别名。
     def resolve_alias(self, alias: str) -> str:
         if alias == "default":
             return self.active_route or ("default" if "default" in self.routes else next(iter(self.routes), alias))
         return alias
 
+    # 根据别名构造有效路由配置。
     def route(self, alias: str) -> Route:
         if alias not in self.routes:
             raise GatewayError(404, "model_not_found", "The model alias is not configured.")
@@ -131,6 +136,7 @@ class Profile:
             return replace(route, gate3_policies=self.semantic_library.resolve(route.semantic_refs))
         return route
 
+    # 返回路由的配置版本标识。
     def route_version(self, alias: str) -> str:
         route = asdict(self.route(alias))
         if not route["semantic_refs"]:
@@ -141,6 +147,7 @@ class Profile:
         )
         return hashlib.sha256(config.encode()).hexdigest()
 
+    # 返回账号可展示的配置摘要。
     def info(self, *, details=False):
         data = asdict(self)
         data.pop("semantic_library")
@@ -182,12 +189,14 @@ class ProfileStore:
         for profile in self.list():
             self.db(profile.id).initialize()
 
+    # 解析指定账号的本地数据目录。
     def _directory(self, key: str) -> Path:
         path = self.profiles / key
         if not PROFILE_ID.fullmatch(key) or path.is_symlink() or not path.is_dir():
             raise GatewayError(404, "profile_not_found", "No such profile.")
         return path
 
+    # 读取并验证指定账号配置。
     def get(self, key: str | None = None, *, active=False) -> Profile:
         key = self.default_id if key is None else key
         path = self._directory(key) / "settings.json"
@@ -206,14 +215,17 @@ class ProfileStore:
             raise GatewayError(403, "profile_disabled", "This profile is disabled.")
         return profile
 
+    # 列出本地账号配置。
     def list(self):
         profiles = [self.get(path.name) for path in self.profiles.iterdir()
                     if PROFILE_ID.fullmatch(path.name) and path.is_dir() and not path.is_symlink()]
         return sorted(profiles, key=lambda profile: (profile.name.casefold(), profile.id))
 
+    # 获取指定账号的数据库对象。
     def db(self, key: str) -> ProfileDB:
         return ProfileDB(self._directory(key) / "privacy.sqlite3")
 
+    # 获取账号头像信息。
     def avatar(self, key: str) -> dict:
         path = self._directory(key) / "avatar.json"
         if path.is_symlink():
@@ -226,6 +238,7 @@ class ProfileStore:
         except (ValueError, RecursionError, GatewayError):
             raise GatewayError(503, "avatar_corrupt", "头像文件损坏，请重新上传或恢复默认头像。") from None
 
+    # 校验头像数据格式及大小。
     @staticmethod
     def validate_avatar(body) -> dict:
         if not isinstance(body, dict) or body.keys() != {"image"}:
@@ -246,6 +259,7 @@ class ProfileStore:
             image = b64encode(data).decode("ascii")
         return {"image": image}
 
+    # 保存账号头像数据。
     def save_avatar(self, key: str, body) -> dict:
         result = self.validate_avatar(body)
         path = self._directory(key) / "avatar.json"
@@ -253,6 +267,7 @@ class ProfileStore:
             atomic_json(path, result)
         return result
 
+    # 初始化账号目录和配置文件。
     def _create(self, profile: Profile):
         with TemporaryDirectory(dir=self.profiles, prefix=".new-") as staging:
             source = Path(staging)
@@ -260,12 +275,14 @@ class ProfileStore:
             ProfileDB(source / "privacy.sqlite3").initialize()
             source.rename(self.profiles / profile.id)
 
+    # 创建并保存新账号配置。
     def create(self, data: dict):
         profile = Profile.parse(str(uuid4()), 1, data)
         with self._lock:
             self._create(profile)
         return profile
 
+    # 校验并原子更新账号配置。
     def update(self, key: str, data: dict):
         if not isinstance(data, dict) or not data or data.keys() - (EDITABLE | {"config_version"}):
             raise invalid("Supply recognized profile settings.")
@@ -282,6 +299,7 @@ class ProfileStore:
             atomic_json(self._directory(key) / "settings.json", asdict(after))
             return after
 
+    # 生成指定账号的本地备份。
     def backup(self, key: str, folder: Path) -> Path:
         with self._lock:
             profile = self.get(key)

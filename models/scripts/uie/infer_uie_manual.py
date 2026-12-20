@@ -16,6 +16,7 @@ from paddlenlp.transformers import ErnieMTokenizer, UIEM
 from uie_device import select_device
 
 
+# 根据模型输出的实体起止概率解码抽取结果。
 def decode(text, ids, offsets, start_probs, end_probs, sep_id, threshold=0.5):
     # Exclude prompt and special tokens: offsets restart from zero for text_pair.
     first_sep = ids.index(sep_id)
@@ -43,6 +44,7 @@ def decode(text, ids, offsets, start_probs, end_probs, sep_id, threshold=0.5):
     return result
 
 
+# 加载本地 UIE 模型，对示例文本执行手工推理流程。
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", choices=["auto", "cpu", "gpu:0"], default="auto")

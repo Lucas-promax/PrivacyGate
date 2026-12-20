@@ -9,11 +9,13 @@ from .config import is_loopback
 from .workspace import Workspace
 
 
+# 接收事件类型和值，编码为单行 JSON 并输出给桌面端。
 def send(kind, value):
     print(json.dumps({"kind": kind, "value": value}), flush=True)
 
 
 class DesktopHooks(Hooks):
+    # 向桌面端发送工具参数，必要时等待用户确认后返回参数。
     def tool_arguments(self, name, arguments):
         send("tool", [name, arguments])
         if name not in {"read_file", "list_directory", "shell"}:
@@ -22,6 +24,7 @@ class DesktopHooks(Hooks):
                 raise PermissionError("declined")
         return arguments
 
+    # 将工具运行结果通知桌面端。
     def tool_result(self, name, result):
         send("result", result)
         return result
@@ -30,6 +33,7 @@ class DesktopHooks(Hooks):
 class DesktopClient(ChatClient):
     """Speak standard Chat Completions to the selected provider."""
 
+    # 执行桌面端发起的一次模型请求。
     def complete(self, request):
         if not self.config.get("stream", True):
             return super().complete(request)
@@ -44,6 +48,7 @@ class DesktopClient(ChatClient):
                 self.fallback = response.headers.get("x-privacygate-fallback", "")
                 return self.collect(response.iter_lines())
 
+    # 解析 SSE 数据行并拼接正文和工具调用，返回完整助手消息。
     def collect(self, lines):
         message = {"role": "assistant", "content": ""}
         calls = {}
@@ -84,6 +89,7 @@ class DesktopClient(ChatClient):
         raise ValueError("Incomplete stream")
 
 
+# 读取桌面端输入并执行一轮会话。
 def main():
     data = json.loads(input())
     agent = Agent(DesktopClient(data["config"]), Workspace(data["workspace"]), DesktopHooks(), lambda s: send("status", s))

@@ -1,4 +1,5 @@
 """通信、邮件、支付和 AI 服务凭证。"""
+# 定义通信、邮件、支付和模型服务的凭据规则。
 from ..schema import token as t
 
 RULES = (

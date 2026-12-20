@@ -39,19 +39,23 @@ class Sample:
     labels: tuple = ()
 
 
+# 根据输入样本确定数据划分。
 def split_for(key):
     score = int.from_bytes(key[:8], "big") / 2**64
     return "train" if score < 0.25 else "dev" if score < 0.55 else "test"
 
 
+# 生成用于实体表述去重的键。
 def surface_key(text):
     return re.sub(r"[\W_]+", "", text.casefold())
 
 
+# 检查样本是否符合长度限制。
 def fits(text, prompt):
     return bool(text) and len(text) + len(prompt) + 4 <= MAX_LENGTH
 
 
+# 根据配置判断正样本是否符合筛选条件。
 def passes_filter(rule, source, row):
     allowed_rows = rule.get("allowed_rows")
     return (
@@ -61,6 +65,7 @@ def passes_filter(rule, source, row):
     )
 
 
+# 读取已审核的 B2NERD 数据并收集候选样本。
 def collect(data, groups, review, filters):
     positives = defaultdict(list)
     source_labels = defaultdict(set)
@@ -111,6 +116,7 @@ def collect(data, groups, review, filters):
     return positives, negatives, source_labels
 
 
+# 按配置从候选样本中选取少样本训练及评测数据。
 def select(data, config, review, filters):
     groups = config["languages"]
     positive_pool, negatives, observed = collect(data, groups, review, filters)
@@ -188,6 +194,7 @@ def select(data, config, review, filters):
     return output
 
 
+# 将选定数据及统计清单写入目标目录。
 def write(output, selected):
     output.mkdir(parents=True, exist_ok=True)
     summary = {}
@@ -214,6 +221,7 @@ def write(output, selected):
         print(f"{split}: {stats['records']} records, {stats['unique_texts']} unique texts")
 
 
+# 解析参数并构建固定少样本数据集。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DATA)

@@ -27,10 +27,12 @@ class Composer(QPlainTextEdit):
         self.document().documentLayout().documentSizeChanged.connect(self.fit)
         self.fit()
 
+    # 根据输入内容调整编辑框高度。
     def fit(self, *_):
         lines = self.document().lineCount()
         self.setFixedHeight(max(58, min(174, self.fontMetrics().lineSpacing()*lines + 20)))
 
+    # 处理输入法组合文本事件。
     def inputMethodEvent(self, event):
         self.composing = bool(event.preeditString())
         super().inputMethodEvent(event)
@@ -47,6 +49,7 @@ class Composer(QPlainTextEdit):
             return True
         return super().event(event)
 
+    # 处理输入框提交及换行等快捷键。
     def keyPressEvent(self, event):
         if not self.composing and not event.modifiers():
             if event.key() in (Qt.Key_Return, Qt.Key_Enter):
@@ -79,10 +82,12 @@ class Message(QTextBrowser):
             self.document().setMarkdown(content, QTextDocument.MarkdownFeature.MarkdownDialectGitHub | QTextDocument.MarkdownFeature.MarkdownNoHTML)
         self.fit()
 
+    # 控制消息富文本中的资源加载。
     def loadResource(self, kind, url):
         # A model cannot cause the desktop to fetch images or read local files.
         return None
 
+    # 根据可用宽度调整消息显示高度。
     def fit(self, *_):
         self.setFixedHeight(int(self.document().size().height()) + 4)
 
@@ -105,6 +110,7 @@ class ToolText(QPlainTextEdit):
         super().resizeEvent(event)
         self.fit()
 
+    # 调整工具详情文本显示尺寸。
     def fit(self, *_):
         line = self.fontMetrics().lineSpacing()
         self.setFixedHeight(min(16, max(1, self.document().lineCount()))*line + 14)
@@ -149,6 +155,7 @@ class ToolDetails(QFrame):
             self.result = self.section("执行结果", "")
             self.set_result(result)
 
+    # 创建工具调用详情中的展示区块。
     def section(self, title, text):
         bar = QHBoxLayout()
         caption = QLabel()
@@ -165,6 +172,7 @@ class ToolDetails(QFrame):
         self.layout().addWidget(view)
         return view
 
+    # 更新对应工具调用的结果展示。
     def set_result(self, result):
         if result and self.name in {"write_file", "replace_text", "delete_path", "copy_path", "move_path", "create_directory"}:
             try:
@@ -203,9 +211,11 @@ class Transcript(QScrollArea):
         super().resizeEvent(event)
         self.reflow()
 
+    # 调整会话内容的排版尺寸。
     def reflow(self):
         self.relayout.start()
 
+    # 更新所有消息组件的显示高度。
     def fit_messages(self):
         limit = max(120, int(self.viewport().width()*.76))
         for bubble, view in self.questions:
@@ -215,13 +225,16 @@ class Transcript(QScrollArea):
         for view in self.parts:
             view.fit()
 
+    # 跟踪会话内容的滚动位置。
     def track(self, position):
         self.follow = position >= self.verticalScrollBar().maximum()-30
 
+    # 将会话视图滚动至相应位置。
     def scroll(self, _, maximum):
         if self.follow:
             self.verticalScrollBar().setValue(maximum)
 
+    # 清空会话展示内容。
     def clear(self):
         while self.box.count():
             item = self.box.takeAt(0)
@@ -234,9 +247,11 @@ class Transcript(QScrollArea):
         self.toggles = []
         self.live = None
 
+    # 获取会话展示中的纯文本。
     def toPlainText(self):
         return "\n".join(part.toPlainText() for part in self.parts)
 
+    # 创建对应角色的消息组件。
     def message(self, content, user=False):
         if not content:
             return
@@ -276,6 +291,7 @@ class Transcript(QScrollArea):
             self.box.addWidget(copy, 0, Qt.AlignLeft)
         self.live = None
 
+    # 展示消息中的代码内容。
     def code(self, column, language, source):
         block = QFrame()
         block.setObjectName("codeBlock")
@@ -296,6 +312,7 @@ class Transcript(QScrollArea):
         self.parts.append(view)
         column.addWidget(block)
 
+    # 将文本消息加入会话视图。
     def append(self, text):
         if self.live is None:
             self.live = Message("")
@@ -305,6 +322,7 @@ class Transcript(QScrollArea):
         cursor.movePosition(QTextCursor.End)
         cursor.insertText(text)
 
+    # 将工具调用详情加入会话视图。
     def tool(self, name, arguments, result=None):
         self.live = None
         details = ToolDetails(arguments, result, name=name)

@@ -14,6 +14,7 @@ class ChatUpstream:
     def __init__(self, client: httpx.Client):
         self.client = client
 
+    # 根据路由和凭据请求上游 Chat Completions，返回模型回复。
     def complete(self, route: Route, body: dict, *, managed_key: str | None = None, observe=None, stream=None) -> dict:
         try:
             key = managed_key if route.credential_id else secret(route.api_key_env)

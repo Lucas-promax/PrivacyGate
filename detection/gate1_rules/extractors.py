@@ -16,6 +16,7 @@ class TextExtractor:
         self.encoding = encoding
         self.max_bytes = max_bytes
 
+    # 读取支持的文本文件并返回供检测器使用的文档列表。
     def extract(self, path: Path) -> list[TextDocument]:
         if path.suffix.lower() in {".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".pdf"}:
             raise ValueError("此文档类型需要专用提取器，目前仅支持文本文件")

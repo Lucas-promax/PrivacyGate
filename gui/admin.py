@@ -31,12 +31,14 @@ class AdminPage:
         layout.addStretch()
         self.clear()
 
+    # 清空管理员页面中的账号数据。
     def clear(self):
         self.members = []
         fill_table(self.grid, [])
         self.count.setText("账号列表")
         self.update()
 
+    # 加载管理员页面所需的成员信息。
     def enter(self):
         def loaded(data):
             self.members = data["accounts"]
@@ -48,11 +50,13 @@ class AdminPage:
 
         self.app.request("GET", "/admin/accounts", callback=loaded)
 
+    # 获取表格中当前选中的账号。
     def selected(self):
         rows = self.grid.selectionModel().selectedRows()
         if rows and rows[0].row() < len(self.members):
             return self.members[rows[0].row()]
 
+    # 使用服务端返回的数据刷新成员列表。
     def update(self):
         member = self.selected()
         allowed = bool(member and not member["is_admin"])
@@ -60,6 +64,7 @@ class AdminPage:
         self.toggle.setText("启用账号" if member and member["disabled"] else "停用账号")
         self.revoke.setEnabled(allowed and bool(member["harness_tokens"]))
 
+    # 提交指定成员的管理操作。
     def change(self, checked=False, *, revoke=False):
         member = self.selected()
         if not member or member["is_admin"]:

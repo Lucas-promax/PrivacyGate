@@ -10,6 +10,7 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parents[2] / "datasets" / "B2NERD" / "train"
 
 
+# 读取指定来源的 B2NERD 数据记录。
 def read_source(path):
     with path.open(encoding="utf-8-sig") as stream:
         rows = json.load(stream)
@@ -18,6 +19,7 @@ def read_source(path):
     return rows
 
 
+# 确定实体在原始文本中的字符位置。
 def resolve_span(sentence, entity):
     name = entity.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -38,6 +40,7 @@ def resolve_span(sentence, entity):
     return (start, end), "provided"
 
 
+# 统计数据集中的实体标签及来源分布。
 def inventory(root):
     result = {}
     for path in sorted(root.rglob("*.json")):
@@ -59,11 +62,13 @@ def inventory(root):
     return result
 
 
+# 生成用于文本去重的标识。
 def text_key(text):
     normalized = " ".join(unicodedata.normalize("NFKC", text).split()).casefold()
     return hashlib.sha256(normalized.encode("utf-8")).digest()
 
 
+# 按标签选择配置转换 B2NERD 数据为 UIE 训练格式。
 def prepare(root, mapping, *, max_seq_length, dev_fraction, negative_probability):
     examples = {}
     invalid_examples = set()
@@ -130,6 +135,7 @@ def prepare(root, mapping, *, max_seq_length, dev_fraction, negative_probability
     return splits, dict(stats)
 
 
+# 根据命令行选项执行标签统计或训练数据转换。
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DATA)

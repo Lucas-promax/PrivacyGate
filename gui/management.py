@@ -354,7 +354,7 @@ class Account:
             choice.setAccessibleName(title)
             choice.addItem(default, "")
             for number, model in enumerate(("deepseek-flash", "gpt-6.2-sol"), 1):
-                choice.addItem(f"本地模型{number}", model)
+                choice.addItem(f"演示模型 {number}", model)
                 choice.setItemData(number, model, Qt.ToolTipRole)
             choice.setEnabled(False)
             self.detector_boxes[gate] = choice
@@ -452,7 +452,8 @@ class Account:
                 model = choice.itemData(index)
                 available = model in profile.get("available_detectors", ())
                 choice.model().item(index).setEnabled(available)
-                choice.setItemData(index, model if available else f"请先配置 {model} 路由和密钥", Qt.ToolTipRole)
+                choice.setItemData(index, f"{model} · 检测原文会发送至该模型的服务商" if available
+                                   else f"请先配置 {model} 路由和密钥", Qt.ToolTipRole)
             choice.setCurrentIndex(choice.findData(profile.get("detector_models", {}).get(gate, "")))
             choice.setEnabled(True)
         mode = MAPPING_MODES[profile["effective_mapping_mode"]]

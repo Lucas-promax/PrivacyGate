@@ -10,6 +10,7 @@ from .config import Route
 from .debug import Trace
 from .demo_models import selected_gateway
 from .errors import GatewayError, invalid
+from .memory import MAX_FIELD_CHARS, model_pressure, uses_local_detector
 from .privacy import PrivacyContext, detector_steps
 
 
@@ -60,6 +61,8 @@ class PrivacyPreview:
             route = profile.route(profile.resolve_alias(body["model"]))
         else:
             raise invalid("Supply test text and a valid preview policy.")
+        if uses_local_detector(route, profile.detector_models) and (len(text) > MAX_FIELD_CHARS or model_pressure()):
+            raise GatewayError(503, "detector_unavailable", "Preview exceeds the detector resource budget.")
         gateway = selected_gateway(gateway, profile)
         if gateway.detectors:
             gateway.detectors.ensure(route)

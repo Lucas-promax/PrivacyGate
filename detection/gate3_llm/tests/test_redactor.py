@@ -50,6 +50,16 @@ class TestAdversarialRedaction(unittest.TestCase):
                 with self.assertRaisesRegex(RedactionError, "invalid parts"):
                     redactor.rewrite("[ID]计划", "- 计划")
 
+    def test_clause_selection_respects_model_and_original_token_order(self):
+        redactor = AdversarialRedactor(self.client, placeholder_pattern=re.compile(r"\[ID\d\]"))
+        text = "隐私，姓名[ID1]，预算1,000元，联系方式[ID2]，请写通知。"
+        with patch.object(self.client, "complete", return_value='{"keep":["p3","p1"]}') as send:
+            self.assertEqual(redactor.rewrite(text, "- 隐藏预算和通知"), "姓名[ID1]，联系方式[ID2]")
+        fields = json.loads(send.call_args.kwargs["user"])
+        self.assertEqual(fields["parts"]["p2"], "，预算1,000元")
+        self.assertEqual(fields["placeholder_after"], ["p1", "p3"])
+        self.assertNotIn("[ID", str(fields))
+
     def test_empty_rewrite_stops_iterations(self):
         with patch.object(self.client._opener, "open", side_effect=[
             completion("- Entire document is private"), completion('{"text":""}'),

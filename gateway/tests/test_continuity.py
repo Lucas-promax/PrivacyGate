@@ -159,6 +159,26 @@ class ContinuityTests(unittest.TestCase):
         key = self.client.get("/admin/profiles").json()["default_profile_id"]
         self.client.patch("/admin/profiles/" + key, json={"gate3_failure": "adaptive"}).raise_for_status()
 
+    def test_memory_pressure_and_long_input_respect_block(self):
+        with patch("gateway.memory.headroom", return_value=0), patch.object(self.privacy.ner, "detect") as detect:
+            self.check(self.send(), "l1")
+            self.assertNotIn("demo@example.com", str(self.sent[-1]))
+            self.route(2, "block")
+            self.assertEqual(self.send().status_code, 503)
+            detect.assert_not_called()
+        self.assertEqual(self.send("长"*2000).status_code, 503)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_adaptive_bounds_many_user_fields_even_with_cache(self):
+        self.adaptive()
+        messages = [{"role": "user", "content": f"message {i}"} for i in range(60)]
+        with patch.object(self.privacy.ner, "detect", return_value=[]) as detect:
+            for _ in range(2):
+                self.check(self.send(messages=messages), "history_l1")
+            self.assertEqual(detect.call_count, 48)
+            self.assertEqual(detect.call_args_list[0].args, ("message 59",))
+            self.assertEqual(self.sent[-1]["messages"][1:], messages)
+
     def test_adaptive_long_history_prioritizes_user_and_reuses_spans(self):
         self.adaptive()
         self.route(3)

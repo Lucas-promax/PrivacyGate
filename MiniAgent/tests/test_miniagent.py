@@ -52,8 +52,38 @@ def test_sessions(tmp_path):
     assert len(store.list()) == 2
     with pytest.raises(ValueError):
         store.delete("../../etc/passwd")
+    original = store.path(a["id"]).read_bytes()
     store.delete(a["id"])
+    store = SessionStore(tmp_path / "sessions")
+    assert store.path(a["id"]).read_bytes() == original
+    assert [s["id"] for s in store.list()] == [b["id"]]
+    assert [s["id"] for s in store.list(hidden=True)] == [a["id"]]
+    store.save(a)
     assert len(store.list()) == 1
+    store.restore(a["id"])
+    assert store.list()[0]["messages"] == a["messages"]
+    assert not store.list(hidden=True)
+    with pytest.raises(ValueError):
+        store.restore("../../etc/passwd")
+
+
+def test_hide_and_restore_cli(tmp_path, monkeypatch, capsys):
+    from miniagent import cli
+
+    store = SessionStore(tmp_path / "sessions")
+    key = store.create(tmp_path, "local")["id"]
+    monkeypatch.setattr(cli, "SessionStore", lambda: store)
+
+    def run(*args):
+        monkeypatch.setattr("sys.argv", ["miniagent", *args])
+        cli.run()
+        return capsys.readouterr().out
+
+    run("--delete-session", key)
+    assert key not in run("--session-list")
+    assert key in run("--hidden-sessions")
+    run("--restore-session", key)
+    assert key in run("--session-list")
 
 
 def test_protocol_and_tool_loop(workspace):
@@ -344,7 +374,12 @@ def test_recent_ten_shared_sessions(tmp_path):
     store.save(created[0])
     store.create(tmp_path, "local")
     assert len(store.list()) == 10
-    assert not store.path(created[1]["id"]).exists()
+    assert store.path(created[1]["id"]).exists()
+    assert store.list(hidden=True)[0]["id"] == created[1]["id"]
+    store.restore(created[1]["id"])
+    assert len(store.list()) == 10
+    assert store.list()[0]["id"] == created[1]["id"]
+    assert store.list(hidden=True)[0]["id"] == created[2]["id"]
     assert store.load(created[0]["id"])["messages"][0]["content"] == "保留此会话"
 
 

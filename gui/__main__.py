@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 
 from .app import MainWindow
+from MiniAgent.miniagent.input_method import configure_input_method
 
 
 # 解析启动参数，创建桌面窗口并启动 Qt 事件循环。
@@ -20,6 +21,7 @@ def main():
         parser.error("--port must be between 1 and 65535")
     if args.data_dir:
         args.data_dir = args.data_dir.resolve()
+    configure_input_method()
     app = QApplication([])
     app.setApplicationName("PrivacyGate")
     app.setStyle("Fusion")

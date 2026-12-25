@@ -1,6 +1,7 @@
 """Serve Gate 2 in its existing Paddle environment over loopback."""
 
 import argparse
+import asyncio
 from contextlib import asynccontextmanager
 import os
 
@@ -11,6 +12,7 @@ import uvicorn
 from detection.gate2_ner import NERDetector, UIEModel
 
 from .errors import GatewayError, invalid
+from .memory import MAX_FIELD_CHARS, model_pressure
 from .http_json import install_errors, read_json
 
 
@@ -25,6 +27,7 @@ def create_worker(device: str, model: str):
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     install_errors(app)
+    inference = asyncio.Lock()
 
     @app.get("/health")
     async def health():
@@ -35,10 +38,15 @@ def create_worker(device: str, model: str):
         body = await read_json(request)
         if not isinstance(body, dict) or body.keys() != {"text"} or not isinstance(body["text"], str):
             raise invalid("A text field is required.")
-        try:
-            findings = await run_in_threadpool(request.app.state.detector.detect, body["text"])
-        except Exception:
-            raise GatewayError(503, "detector_unavailable", "Gate 2 could not process this input.") from None
+        if len(body["text"]) > MAX_FIELD_CHARS:
+            raise GatewayError(413, "request_too_large", "Input exceeds the UIE limit.")
+        async with inference:
+            if model_pressure():
+                raise GatewayError(503, "detector_unavailable", "Insufficient memory for UIE.")
+            try:
+                findings = await run_in_threadpool(request.app.state.detector.detect, body["text"])
+            except Exception:
+                raise GatewayError(503, "detector_unavailable", "Gate 2 could not process this input.") from None
         return {"findings": [
             {"start": item.start, "end": item.end, "entity_type": item.entity_type} for item in findings
         ]}

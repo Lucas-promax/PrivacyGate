@@ -6,7 +6,7 @@ import re
 
 from detection.gate2_ner.entities import PROMPT_TYPES
 from detection.gate3_llm import AdversarialRedactor
-from detection.gate3_llm.openai_compat import ChatCompletionError, completion_observer
+from detection.gate3_llm.openai_compat import ChatCompletionError, observe_request, response_text
 
 from .config import available_detectors
 from .errors import GatewayError
@@ -27,28 +27,16 @@ class DemoClient:
                     max_tokens=max_tokens, stream=False)
         if route.model == "deepseek-flash":
             body["thinking"] = {"type": "disabled"}
-        steps = completion_observer.get()
-        step = None
-        if steps is not None and not entities:
-            stage = "gate3_analysis" if "policies" in json.loads(user) else "gate3_rewrite"
-            step = {"stage": stage, "request": body}
-            steps.append(step)
+        # L2 is recorded by PrivacyEngine as entity spans, including rechecks.
+        step = None if entities else observe_request(body)
         try:
             key = self.accounts.upstream_key(self.owner, route)
             result = self.upstream.complete(route, body, managed_key=key)
-            choice = result["choices"][0]
-            message = choice["message"]
-            content = message["content"]
-            if (choice.get("finish_reason") != "stop" or message.get("refusal") or message.get("tool_calls")
-                    or not isinstance(content, str) or not content.strip()):
-                raise ValueError
-        except (GatewayError, TypeError, KeyError, IndexError, ValueError, AttributeError):
+        except GatewayError as error:
             if step is not None:
-                step["error"] = "model_error"
+                step["error"] = error.code
             raise ChatCompletionError("Detector completion failed") from None
-        if step is not None:
-            step.update(output=content, finish_reason="stop")
-        return content
+        return response_text(result, step)
 
 
 EXTRACT = (
@@ -118,6 +106,7 @@ def selected_gateway(gateway, profile):
         selected.privacy.ner = DemoNER(DemoClient(gateway, profile, models["gate2"]))
     if "gate3" in models:
         client = DemoClient(gateway, profile, models["gate3"])
+        selected.privacy.local_gate3 = False
         selected.privacy.redactor = AdversarialRedactor(client, placeholder_pattern=TOKEN, skip_unchanged=True)
     if gateway.detectors:
         selected.detectors = SelectedRuntime(gateway.detectors, models)

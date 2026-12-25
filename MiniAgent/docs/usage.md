@@ -20,10 +20,11 @@
 | ↑、↓、Tab | 在命令列表中移动并执行选中的本地命令 |
 | Ctrl+N、Ctrl+K、Ctrl+B | 新对话、搜索、切换侧栏 |
 | Enter、Shift+Enter、Esc | 发送、换行、关闭命令提示或停止生成 |
-| 对话右键或顶部 ••• | 重命名或删除会话，保留工作区文件 |
+| 侧栏「删除当前对话」或对话右键、顶部 ••• 中的「删除对话」 | 从列表和搜索结果中隐藏，保留本机对话记录和工作区文件 |
+| 侧栏「已隐藏」 | 选择对话，确认后恢复到列表顶部并打开 |
 | 修改前确认 | 默认读取和只读 Shell 直接执行，写入、复制、移动、删除前确认。本会话自动批准只在当前 GUI 进程有效 |
 
-GUI 与 TUI 共用安装目录下的 `.miniagent/settings.json` 和 `.miniagent/sessions/`。模型凭据、工作区路径、完整消息和工具结果以明文保存在本机，请勿提交或共享这些文件。最近更新的 10 个会话在所有项目间共享，保存第 11 个时删除最久未更新的会话文件。建议避免两个客户端同时编辑同一会话。切换服务会把当前对话上下文发给新服务，直连模型不会经过 PrivacyGate。
+GUI 与 TUI 共用安装目录下的 `.miniagent/settings.json` 和 `.miniagent/sessions/`。模型凭据、工作区路径、完整消息和工具结果以明文保存在本机，请勿提交或共享这些文件。最近更新的 10 个会话在所有项目间共享，列表满时自动隐藏最久未更新的对话，原记录仍保留在本机。建议避免两个客户端同时编辑同一会话。切换服务会把当前对话上下文发给新服务，直连模型不会经过 PrivacyGate。
 
 ## 从 PrivacyGate 打开
 
@@ -56,11 +57,13 @@ cd /home/lenovo/PrivacyGate/workspace1
 miniagent                       [在当前目录打开，新建一个绑定当前目录的会话]
 miniagent --help                 [显示启动命令帮助]
 miniagent --session ID          [直接进入指定会话]
-miniagent --session-list         [显示所有会话的 ID、模型、标题和工作区]
-miniagent --delete-session ID    [删除指定会话记录，保留工作区文件]
+miniagent --session-list         [显示可见会话的 ID、模型、标题和工作区]
+miniagent --delete-session ID    [隐藏指定会话，保留记录和工作区文件]
+miniagent --hidden-sessions      [列出隐藏的会话]
+miniagent --restore-session ID   [恢复指定会话到列表顶部]
 ```
 
-`ID` 请替换为会话列表中的完整 12 位 ID。恢复已有会话可运行 `miniagent --session ID`，或在对话中输入 `/session ID`。
+`ID` 请替换为会话列表中的完整 12 位 ID。直接打开已有会话可运行 `miniagent --session ID`，或在对话中输入 `/session ID`。
 
 ## 对话内命令
 
@@ -69,7 +72,7 @@ miniagent --delete-session ID    [删除指定会话记录，保留工作区文�
 /model local                    [切换到 local 模型，保留当前会话历史]
 /model deepseek                 [切换到 deepseek 模型，保留当前会话历史]
 /pwd                            [显示当前会话绑定的工作区]
-/sessions                       [显示所有会话]
+/sessions                       [显示可见会话]
 /session ID                     [切换到指定会话，同时切换到它绑定的工作区]
 /new                            [在当前会话的工作区新建会话，沿用当前模型]
 /help                           [显示对话内帮助]

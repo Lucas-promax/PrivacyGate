@@ -62,13 +62,7 @@ class OpenAIChatClient:
             "stream": False,
         }
         request = Request(self._endpoint, json.dumps(body, ensure_ascii=False).encode("utf-8"), self._headers)
-        observer = completion_observer.get()
-        step = None
-        if observer is not None:
-            fields = json.loads(user)
-            step = {"stage": "gate3_analysis" if "policies" in fields else "gate3_rewrite",
-                    "request": body}
-            observer.append(step)
+        step = observe_request(body)
         try:
             with self._opener.open(request, timeout=self._timeout) as response:
                 payload = json.load(response)
@@ -86,22 +80,39 @@ class OpenAIChatClient:
                 step["error"] = "invalid_response_json"
             raise ChatCompletionError("Chat Completions returned invalid JSON") from None
 
-        try:
-            choice = payload["choices"][0]
-            finish_reason = choice["finish_reason"]
-            message = choice["message"]
-            content = message["content"]
-        except (KeyError, IndexError, TypeError):
-            if step is not None:
-                step["error"] = "invalid_response_shape"
-            raise ChatCompletionError("Chat Completions returned an invalid response") from None
+        return response_text(payload, step)
+
+
+def observe_request(body):
+    """Record the same L3 preview fields across transports, excluding provider options."""
+    observer = completion_observer.get()
+    if observer is None:
+        return None
+    fields = json.loads(body["messages"][1]["content"])
+    step = {"stage": "gate3_analysis" if "policies" in fields else "gate3_rewrite",
+            "request": {key: body[key] for key in ("model", "messages", "max_tokens", "stream")}}
+    observer.append(step)
+    return step
+
+
+def response_text(payload, step):
+    """Only the final content and finish reason belong in a detector trace."""
+    try:
+        choice = payload["choices"][0]
+        finish_reason = choice["finish_reason"]
+        message = choice["message"]
+        content = message["content"]
+    except (KeyError, IndexError, TypeError):
         if step is not None:
-            step["output"] = content
-            step["finish_reason"] = finish_reason
-        if finish_reason == "length":
-            raise ChatCompletionError("Chat Completions reached the output or context token limit")
-        if finish_reason != "stop" or message.get("refusal") or message.get("tool_calls"):
-            raise ChatCompletionError("Chat Completions did not finish with a text response")
-        if not isinstance(content, str) or not content.strip():
-            raise ChatCompletionError("Chat Completions returned empty or non-text content")
-        return content
+            step["error"] = "invalid_response_shape"
+        raise ChatCompletionError("Chat Completions returned an invalid response") from None
+    if step is not None:
+        step["output"] = content
+        step["finish_reason"] = finish_reason
+    if finish_reason == "length":
+        raise ChatCompletionError("Chat Completions reached the output or context token limit")
+    if finish_reason != "stop" or message.get("refusal") or message.get("tool_calls"):
+        raise ChatCompletionError("Chat Completions did not finish with a text response")
+    if not isinstance(content, str) or not content.strip():
+        raise ChatCompletionError("Chat Completions returned empty or non-text content")
+    return content

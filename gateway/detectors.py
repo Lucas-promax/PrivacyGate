@@ -30,11 +30,11 @@ class DetectorRuntime:
     # 监控检测器子进程状态。
     def _watch(self):
         # Only manage children started here. Never kill an external service.
-        while not self.stopping.wait(.25):
+        while not self.stopping.wait(.1):
             if not any(p.poll() is None for p in self.processes.copy().values()):
                 continue
             available = headroom()
-            if available is not None and available < 0:
+            if available is not None and available < 256 * MIB:
                 for level in ("gate3", "gate2"):
                     if self.retire(level):
                         break
@@ -133,10 +133,17 @@ class DetectorRuntime:
                         path = folder / f"{level}.log"
                         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
                         with os.fdopen(fd, "ab") as log:
-                            self.processes[level] = subprocess.Popen(
+                            child = subprocess.Popen(
                                 command, cwd=PROJECT, env=env, stdin=subprocess.DEVNULL,
                                 stdout=log, stderr=subprocess.STDOUT,
                             )
+                        self.processes[level] = child
+                        # Prefer losing a replaceable worker over the gateway if
+                        # a native allocation outruns the pressure monitor.
+                        try:
+                            Path(f"/proc/{child.pid}/oom_score_adj").write_text("800")
+                        except OSError:
+                            report("oom_priority_unavailable")
                     except OSError:
                         raise self._unavailable(level) from None
             elif state != 503:

@@ -3,10 +3,9 @@ from math import ceil
 from pathlib import Path
 from time import time
 import json
-from difflib import unified_diff
 
 from PySide6.QtCore import QProcess, QTimer
-from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QLineEdit, QMessageBox, QSpinBox
+from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QLineEdit, QMessageBox, QSizePolicy, QSpinBox, QTabWidget
 
 from gateway.runtime import MAXIMUM
 from gateway.storage.history import MODES
@@ -46,7 +45,11 @@ class HistoryPage:
         self.mode = SelectBox()
         self.mode.addItems(["关闭", "基础记录", "脱敏记录", "完整记录 · 加密"])
         self.days = spin(365)
-        row(layout, self.mode, self.days, label("天"), button("保存设置", self.save, "primary"))
+        self.days.setSuffix(" 天")
+        self.days.setMaximumWidth(105)
+        row(layout, self.mode, self.days, button("保存设置", self.save, "primary"),
+            button("导出选中项", self.export), button("删除选中项", self.delete),
+            button("清空任务历史", lambda: self.delete(True)))
         self.search = QLineEdit()
         self.search.setPlaceholderText("本页筛选 · 日期 / 客户端 / 路由 / 状态 / 会话 ID")
         self.search.textChanged.connect(self.filter)
@@ -56,13 +59,18 @@ class HistoryPage:
         row(layout, self.search, self.group, button("上一页", lambda: self.load(-200)), self.number,
             button("下一页", lambda: self.load(200)), button("刷新", self.enter))
         self.grid = table(["时间", "会话", "客户端", "模型", "结果", "命中 1/2/3", "耗时"], stretch=3)
+        self.grid.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
         self.grid.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.grid.currentCellChanged.connect(self.select)
         layout.addWidget(self.grid, 2)
+        self.dashboard = Dashboard()
         self.detail = editor("选择记录查看各阶段数据。", readonly=True, height=180)
-        layout.addWidget(self.detail, 1)
-        row(layout, button("回放", self.replay, "primary"), button("对照差异", self.diff), button("导出选中项", self.export),
-            button("删除选中项", self.delete), button("清空任务历史", lambda: self.delete(True)))
+        self.tabs = QTabWidget()
+        self.tabs.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        self.tabs.setMinimumHeight(320)
+        self.tabs.addTab(self.dashboard.view, "隐私可视化")
+        self.tabs.addTab(self.detail, "任务详情")
+        layout.addWidget(self.tabs, 3)
         self.clear()
 
     # 清空历史任务页面状态。
@@ -70,6 +78,8 @@ class HistoryPage:
         self.load_id = object()
         self.items = []
         self.offset = 0
+        self.dashboard.clear()
+        self.tabs.setCurrentIndex(0)
         self.search.clear()
         self.mode.setCurrentIndex(1)
         self.days.setValue(30)
@@ -136,6 +146,7 @@ class HistoryPage:
     def select(self, i, *_):
         self.record = None
         self.detail.clear()
+        self.dashboard.live()
         if i < 0 or i >= len(self.visible):
             return
         key = self.visible[i]["id"]
@@ -143,29 +154,13 @@ class HistoryPage:
             if self.grid.currentRow() != i or i >= len(self.visible) or self.visible[i]["id"] != key:
                 return
             self.record = data
+            self.dashboard.show_record(data)
             stages = data["detail"].get("stages", {})
             parts = [pretty({k: v for k, v in data.items() if k != "detail"})]
             parts.extend(f"━━  {k}  ━━\n{v}" for k, v in stages.items())
             parts.extend(pretty(v) for k, v in data["detail"].items() if k != "stages" and v)
             self.detail.setPlainText("\n\n".join(parts))
         self.app.request("GET", "/account/history/task/"+key, callback=show)
-
-    # 展示选定任务各处理阶段的数据差异。
-    def diff(self):
-        if not self.record:
-            return
-        stages = self.record["detail"].get("stages", {})
-        changes = []
-        for a, b in (("received", "forwarded"), ("upstream_reply", "returned")):
-            if a in stages and b in stages:
-                changes.extend(unified_diff(stages[a].splitlines(), stages[b].splitlines(), a, b, lineterm=""))
-        self.detail.setPlainText("\n".join(changes) or "没有可对照的变化。完整记录可查看请求和回复差异。")
-
-    # 将选中历史任务交给仪表盘回放。
-    def replay(self):
-        if self.record:
-            self.app.navigate("demo")
-            self.app.workbench.dashboard.replay(self.record)
 
     # 将选中任务详情导出到本地文件。
     def export(self):
@@ -183,7 +178,7 @@ class HistoryPage:
             return
 
         def removed(_):
-            self.app.workbench.dashboard.live()
+            self.dashboard.live()
             self.load()
         if all_rows:
             self.app.request("DELETE", "/account/history/task/all", callback=removed)
@@ -196,7 +191,6 @@ class Workbench:
         self.app = app
         self.agent = AgentPage(app)
         self.history = HistoryPage(app)
-        self.dashboard = Dashboard(app)
         self.overview = label("", "muted", wrap=True)
         app.overview.view.layout().insertWidget(2, self.overview)
         self.monitor, layout = page("运行监控", "全网关共享并发额度。任务明细和最近 200 条统计仅展示当前账号。")
@@ -231,7 +225,7 @@ class Workbench:
         self.lines = editor(readonly=True, height=350)
         layout.addWidget(self.lines, 1)
         self.views = [("agent", "MiniAgent", self.agent.view), ("monitor", "运行监控", self.monitor),
-                      ("history", "任务历史", self.history.view), ("demo", "隐私可视化", self.dashboard.view)]
+                      ("history", "任务历史", self.history.view)]
         self.timer = QTimer(app, interval=1000)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
@@ -248,7 +242,6 @@ class Workbench:
             self.gpu.waitForFinished(1500)
         self.agent.clear()
         self.history.clear()
-        self.dashboard.clear()
         self.events = []
         self.filtered = []
         self.active = []
@@ -301,7 +294,7 @@ class Workbench:
         recent = data["recent"]
         jobs = data["jobs"]
         self.overview.setText(metrics(data))
-        self.dashboard.update(data)
+        self.history.dashboard.update(data)
         if self.initial:
             for k, box in self.limits.items():
                 box.setValue(data["limits"][k])

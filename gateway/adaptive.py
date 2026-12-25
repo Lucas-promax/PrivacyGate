@@ -8,7 +8,7 @@ from time import monotonic
 
 from .continuity import DetectionTimeout
 from .errors import GatewayError
-from .memory import headroom, MIB
+from .memory import headroom, MIB, MAX_FIELD_CHARS, MAX_MODEL_CHARS, MAX_MODEL_FIELDS, uses_local_detector
 from .privacy import TOKEN
 from .runtime import measure
 
@@ -16,7 +16,6 @@ from .runtime import measure
 # transcript should not compete with the latest user message for that budget.
 MODEL_SECONDS = 24
 HISTORY_SECONDS = 5
-MAX_USER_CHARS = 1536
 MAX_AUX_CHARS = 512
 
 
@@ -132,6 +131,9 @@ class Adaptive:
         users = [f for f in fields if f.kind == "user"]
         others = [f for f in fields if f.kind != "user"]
         large = sum(len(f.owner[f.key]) for f in others) > 2048
+        field_limit = MAX_FIELD_CHARS if uses_local_detector(self.route, self.models) else MAX_MODEL_CHARS
+        remaining = MAX_MODEL_CHARS
+        slots = MAX_MODEL_FIELDS
         for index, field in enumerate(users[::-1] + others):
             self.job.check()
             text = field.owner[field.key]
@@ -140,19 +142,22 @@ class Adaptive:
             user = field.kind == "user"
             if index == 1:
                 self.deadline = min(self.deadline, monotonic() + HISTORY_SECONDS)
-            key = (*self.scope, sha256(text.encode()).digest()) if user else None
-            cached = self.gateway.detection_cache.get(key) if user else None
+            key = (*self.scope, sha256(text.encode()).digest()) if user and len(text) <= field_limit else None
+            cached = self.gateway.detection_cache.get(key) if key else None
             level = self.ceiling
             if not user and (large or len(text) > MAX_AUX_CHARS or field.kind == "metadata"):
                 level = 1
                 if field.kind != "metadata" and not self.stats["reason"]:
                     self.note("history_size")
-            elif len(text) > MAX_USER_CHARS:
+            elif len(text) > field_limit:
                 level = 1
                 self.note("input_size")
+            elif slots <= 0 or len(text) > remaining:
+                level = 1
+                self.note("history_size")
             elif level > 1:
                 free = headroom()
-                if free is not None and free < (256 if user else 768)*MIB:
+                if free is not None and free < (512 if user else 768)*MIB:
                     if "gate2" not in self.models:
                         level = self.ceiling = 1
                         self.note("memory_pressure")
@@ -164,8 +169,11 @@ class Adaptive:
                     self.note("time_budget")
 
             # Cached UIE offsets remain useful even during a model outage.
-            if cached:
+            if cached and slots > 0 and len(text) <= remaining:
                 level = self.target if cached[1] else max(2, level)
+            if level > 1:
+                slots -= 1
+                remaining -= len(text)
             reused = bool(cached)
             while level > 1:
                 try:

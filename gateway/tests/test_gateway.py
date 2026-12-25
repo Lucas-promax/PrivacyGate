@@ -93,6 +93,43 @@ class GatewayTests(unittest.TestCase):
             "model": "protected", "messages": messages, **options,
         })
 
+    def test_reasoning_is_passed_through_then_scanned_as_history(self):
+        reasoning = "张三 demo@example.com"
+
+        def reply(_):
+            result = completion()
+            result["choices"][0]["message"]["reasoning_content"] = reasoning
+            return result
+
+        self.reply = reply
+        user = {"role": "user", "content": "hello"}
+        message = self.post([user]).json()["choices"][0]["message"]
+        self.assertEqual(message["reasoning_content"], reasoning)
+        self.assertNotIn(("gate2", reasoning), self.steps)
+        self.post([user, message, user]).raise_for_status()
+        self.assertIn(("gate2", reasoning), self.steps)
+        self.assertNotIn(("analyze", reasoning), self.steps)
+        sent = self.captured[-1]["messages"][-2]["reasoning_content"]
+        self.assertEqual(len(TOKEN.findall(sent)), 2)
+
+    def test_long_input_skips_models_before_startup_and_keeps_l1(self):
+        gateway = self.client.app.state.gateway
+        with patch.object(gateway, "detectors") as runtime:
+            for messages in (
+                [{"role": "user", "content": "demo@example.com " + "长"*2000}],
+                [{"role": "user", "content": "demo@example.com"}]*50,
+                [{"role": "user", "content": "demo@example.com " + "长"*1000}]*9,
+            ):
+                response = self.post(messages)
+                response.raise_for_status()
+                self.assertEqual(response.headers["X-PrivacyGate-Fallback"], "l1")
+                self.assertNotIn("demo@example.com", str(self.captured[-1]))
+            runtime.ensure_gate2.assert_not_called()
+            runtime.ensure_gate3.assert_not_called()
+            self.assertEqual(self.steps, [])
+        self.post([{"role": "user", "content": "hello"}]).raise_for_status()
+        self.assertIn(("analyze", "hello"), self.steps)
+
     def test_privacy_instruction_is_always_added_after_detection(self):
         for first in (None, {"role": "system", "content": "Respond briefly."},
                       {"role": "developer", "content": [{"type": "text", "text": "Keep it simple."}]}):
@@ -210,11 +247,45 @@ class GatewayTests(unittest.TestCase):
             result = context.transform(text, "user", outgoing=True)
         request = json.loads(complete.call_args.kwargs["user"])
         self.assertEqual(request["parts"], {
-            "p0": "公司月底将派", "p1": "和", "p2": "前往", "p3": "开展内部调研，经费两千元。同时准备发布新品。",
+            "p0": "公司月底将派", "p1": "和", "p2": "前往", "p3": "开展内部调研",
+            "p4": "，经费两千元", "p5": "。同时准备发布新品。",
         })
         self.assertNotIn("[PG_", request["inferred_sensitive_information"])
         self.assertEqual(TOKEN.findall(result), list(context.tokens.values()))
         self.assertEqual(context.restore(result), "王甲和赵乙 江苏")
+
+    def test_keep_anonymous_labels_and_leave_request_without_interview_clues(self):
+        engine = self.client.app.state.gateway.privacy
+        route = Route("http://127.0.0.1", "local", gate2=True, restore_pii=True,
+                      gate3_policies=("隐藏我正在求职、参加面试或计划离职的信息，包括能够间接推断出这些情况的线索。",))
+        context = PrivacyContext(engine, route)
+        text = ("我叫张明，手机号是13800138000，目前在腾讯工作。最近偷偷投了几份简历，"
+                "下周三下午收到了字节跳动的终面邀请，帮我给领导写一段请假消息。")
+        engine.ner.detect = lambda value: [Span(2, 4, True, "person")] if value == text else []
+        for keep in ([], ["p0", "p1"], ["p0", "p1", "p5"], ["p2", "p4"]):
+            with self.subTest(keep=keep), patch.object(engine.redactor._client, "complete", side_effect=[
+                "- 当前任职单位、投递简历和下周三终面邀请",
+                json.dumps({"keep": keep}),
+            ]) as complete:
+                result = context.transform(text, "user", outgoing=True)
+                request = json.loads(complete.call_args.kwargs["user"])
+                self.assertEqual(request["placeholder_after"], ["p0", "p1"])
+                self.assertEqual(request["parts"]["p5"], "，帮我给领导写一段请假消息。")
+                self.assertNotIn("[PG_", str(request))
+                self.assertEqual(TOKEN.sub("占位符", result), "我叫占位符，手机号是占位符，帮我给领导写一段请假消息。")
+                self.assertEqual(context.restore(result), "我叫张明，手机号是13800138000，帮我给领导写一段请假消息。")
+
+        for source, policies in (
+            (text, route.gate3_policies + ("隐藏请假",)),
+            (text.replace("请假消息", "面试请假消息"), route.gate3_policies),
+        ):
+            other = Route("http://127.0.0.1", "local", gate2=True, gate3_policies=policies)
+            engine.ner.detect = lambda value: [Span(2, 4, True, "person")] if value == source else []
+            with patch.object(engine.redactor._client, "complete", side_effect=[
+                "- 面试和请假", '{"keep":["p0","p1"]}',
+            ]):
+                result = PrivacyContext(engine, other).transform(source, "user", outgoing=True)
+                self.assertEqual(TOKEN.sub("占位符", result), "我叫占位符，手机号是占位符")
 
     def test_invalid_rewrite_stops_before_upstream(self):
         self.drop_placeholder = True

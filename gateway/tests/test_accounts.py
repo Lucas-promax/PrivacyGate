@@ -469,9 +469,7 @@ class AccountTests(unittest.TestCase):
         login = self.headers(alice)
         harness = self.harness(alice)
         email = "original@example.com"
-        uncaptured = self.complete(harness, email).raise_for_status().headers["x-request-id"]
-        self.assertEqual(self.client.get(f"/account/debug/{uncaptured}", headers=login).status_code, 404)
-        self.client.put("/account/debug", headers=login, json={"enabled": True}).raise_for_status()
+        self.assertTrue(self.client.get("/account/debug", headers=login).json()["enabled"])
         captured = self.complete(harness, email).raise_for_status().headers["x-request-id"]
         path = f"/account/debug/{captured}"
         reply = self.client.get(path, headers=login).raise_for_status()
@@ -483,6 +481,11 @@ class AccountTests(unittest.TestCase):
         self.assertIn(email, result["stages"]["returned"])
         self.assertEqual(json.loads(result["stages"]["mappings"])[0]["original"], email)
         self.assertEqual(result["findings"][0]["value"], email)
+        outbound, inbound = result["changes"]
+        self.assertEqual((outbound["before"], inbound["after"]), (email, email))
+        self.assertEqual(outbound["after"], inbound["before"])
+        self.assertTrue(outbound["outgoing"])
+        self.assertFalse(inbound["outgoing"])
         self.assertEqual(self.client.get(path, headers=self.headers(bob)).status_code, 404)
         self.assertEqual(self.client.get(path, headers=self.headers(harness)).status_code, 401)
         self.client.put("/account/debug", headers=login, json={"enabled": False}).raise_for_status()
@@ -588,3 +591,79 @@ class AccountTests(unittest.TestCase):
             self.client.post("/account/warmup", headers=auth).raise_for_status()
             runtime.ensure.assert_called_once()
         gateway.detectors = None
+
+    def test_detector_preview_rewrite_recheck_and_logs_match_local_format(self):
+        from unittest.mock import patch
+        from gateway.privacy import TOKEN
+
+        login = self.account("alice")
+        owner = self.headers(login)
+        token = self.harness(login)
+        self.route(login, level=3, policies=["隐藏收购计划"])
+        self.route(login, "ds", model="deepseek-flash", base_url="https://api.deepseek.com")
+        path = "/admin/profiles/" + login["profile_id"]
+        self.client.patch(path, headers=owner, json={
+            "detector_models": {"gate2": "deepseek-flash", "gate3": "deepseek-flash"},
+            "gate3_failure": "continue",
+        }).raise_for_status()
+        gateway = self.app.state.gateway
+        original = gateway.upstream.complete
+        calls = []
+        failure = False
+
+        def complete(route, body, **options):
+            if route.model != "deepseek-flash":
+                return original(route, body, **options)
+            self.assertEqual(body["thinking"], {"type": "disabled"})
+            fields = json.loads(body["messages"][1]["content"])
+            if "policies" in fields:
+                calls.append("analysis")
+                output = "- 收购计划"
+            elif "parts" in fields:
+                calls.append("rewrite")
+                output = '{"keep":["p0"]}'
+            else:
+                calls.append("entities")
+                matches = [{"type": "姓名", "value": "苏小白"}] if "苏小白" in fields["text"] else []
+                output = json.dumps({"entities": matches})
+            return {"choices": [{"finish_reason": "length" if failure else "stop",
+                                 "message": {"content": output, "reasoning_content": "private-thought"}}]}
+
+        text = "请联系苏小白，讨论收购计划"
+        with patch.object(gateway.upstream, "complete", side_effect=complete), \
+                patch("gateway.memory.headroom", return_value=0):
+            preview = self.client.post("/account/preview/send", headers=owner, json={
+                "model": "default", "text": text + "。" * 1650,
+            }).raise_for_status().json()
+            self.assertEqual(calls, ["analysis", "entities", "rewrite", "entities"])
+            self.assertEqual(preview["rewrite"]["result"], "passed")
+            self.assertRegex(preview["forwarded"], TOKEN)
+            self.assertNotIn("苏小白", preview["forwarded"])
+            self.assertNotIn("收购", preview["forwarded"])
+            reply = self.client.post("/account/preview/receive", headers=owner, json={
+                "preview_id": preview["preview_id"], "text": preview["forwarded"],
+            }).raise_for_status().json()
+            self.assertEqual(reply["returned"], "请联系苏小白")
+            ner = [step for step in preview["steps"] if step["stage"] == "gate2"]
+            self.assertEqual([step["phase"] for step in ner], ["detect", "recheck"])
+            for step in ner:
+                self.assertEqual(set(step), {"stage", "phase", "input", "hits"})
+            semantic = [step for step in preview["steps"] if step["stage"].startswith("gate3")]
+            self.assertEqual([step["stage"] for step in semantic], ["gate3_analysis", "gate3_rewrite"])
+            for step in semantic:
+                self.assertEqual(set(step["request"]), {"model", "messages", "max_tokens", "stream"})
+                self.assertEqual(step["request"]["model"], "deepseek-flash")
+            response = self.complete(token, text).raise_for_status()
+            self.assertEqual(response.json()["choices"][0]["message"]["content"], "请联系苏小白")
+            self.assertNotIn("X-PrivacyGate-Fallback", response.headers)
+            self.route(login, level=3, policies=["隐藏收购计划"], mode="block")
+            self.assertEqual(self.complete(token, text).status_code, 422)
+            self.assertEqual(len(self.sent), 1)
+            self.route(login, level=3, mode="redact", policies=["隐藏收购计划"])
+            failure = True
+            response = self.complete(token, text).raise_for_status()
+            self.assertEqual(response.headers["X-PrivacyGate-Fallback"], "l1")
+        logs = (self.root / "runtime.log").read_text()
+        for value in ("private-thought", "api.deepseek.com", "fixture-upstream-ds", "thinking", "reasoning_content"):
+            self.assertNotIn(value, str(preview))
+            self.assertNotIn(value, logs)

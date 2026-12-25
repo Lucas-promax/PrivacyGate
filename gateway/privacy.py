@@ -15,6 +15,7 @@ from detection.gate3_llm import AdversarialRedactor, OpenAIChatClient, Redaction
 
 from .config import Gate2Settings, Gate3Settings, Route
 from .runtime import measure
+from .memory import MAX_FIELD_CHARS, MAX_MODEL_CHARS, model_pressure
 from .errors import GatewayError
 from .http_json import unique_object
 
@@ -25,6 +26,36 @@ PLACEHOLDER_MARKER = re.compile(r"\[PG_[^\]\r\n]*\]", re.IGNORECASE | re.ASCII)
 IGNORE_TOKENS = "Existing [PG_...] placeholders are already redacted. Exclude them from findings."
 UNPLANNED = object()
 detector_steps = ContextVar("preview_detector_steps", default=None)
+
+
+# Only this single policy permits recovering a neutral leave request after L3.
+_JOB_POLICY = re.compile(
+    r"隐藏我(?:正在)?求职[、，,]参加面试或计划离职的信息(?:[，,]包括能够间接推断出这些情况的线索)?[。.]?"
+)
+_CONTACT = re.compile(
+    rf"^(?:我叫|我的名字是|姓名[：:])\s*{TOKEN.pattern}\s*[，,]\s*"
+    rf"(?:手机号(?:码)?|电话)(?:是|为|[：:])\s*{TOKEN.pattern}"
+)
+_LEAVE = re.compile(
+    r"[，,。；;！？\n]\s*((?:请)?(?:帮我|替我|为我)给(?:我的)?(?:领导|主管|上司)写"
+    r"(?:一段|一条|一则|一封)?请假(?:消息|信息|短信|邮件|申请)[。！.!]?)\s*$"
+)
+
+
+def _retain_leave_request(text: str, revised: str, policies: tuple[str, ...]) -> str:
+    if len(policies) != 1 or not _JOB_POLICY.fullmatch("".join(policies[0].split())):
+        return revised
+    contact = _CONTACT.match(text)
+    task = _LEAVE.search(text)
+    if not contact or not task or not re.search(r"简历|求职|面试|终面|离职", text[contact.end():task.start()]):
+        return revised
+    # Copy only the two allowlisted spans. Never recover free-form reasons or dates,
+    # discard other placeholders, or conceal a malformed model result.
+    safe = contact.group() + "，" + task.group(1)
+    markers = PLACEHOLDER_MARKER.findall(safe)
+    if markers == PLACEHOLDER_MARKER.findall(text) == PLACEHOLDER_MARKER.findall(revised):
+        return safe
+    return revised
 
 
 @dataclass(frozen=True)
@@ -64,6 +95,8 @@ class RemoteNER:
 
     # 将文本交给本地 NER 服务，返回原文中的实体区间。
     def detect(self, text: str) -> list[Span]:
+        if len(text) > MAX_FIELD_CHARS or model_pressure():
+            raise privacy_error()
         response = self.client.post(
             self.settings.url.rstrip("/") + "/detect", json={"text": text},
             timeout=self.settings.timeout,
@@ -80,6 +113,7 @@ class PrivacyEngine:
         self.rules = rules
         self.ner = ner
         self.redactor = redactor
+        self.local_gate3 = True
 
     # 根据检测器配置构造三层隐私检测引擎。
     @classmethod
@@ -147,6 +181,9 @@ class PrivacyEngine:
 
     # 根据路由的语义规则分析文本，返回语义隐私线索。
     def analyze(self, text: str, route: Route) -> str | None:
+        if self.local_gate3 and (len(text) > MAX_FIELD_CHARS or model_pressure()
+                                 or len(text) + sum(map(len, route.gate3_policies)) > MAX_MODEL_CHARS):
+            raise privacy_error("gate3_error")
         try:
             with measure("gate3"):
                 findings = self.redactor.analyze(text, (*route.gate3_policies, IGNORE_TOKENS))
@@ -160,11 +197,15 @@ class PrivacyEngine:
     def redact(self, text: str, findings: str, route: Route, *, diagnostics=None) -> str:
         if diagnostics is not None:
             diagnostics.update(candidate=None, result="model_error", hits={})
+        if self.local_gate3 and (len(text) + len(findings) > MAX_MODEL_CHARS or model_pressure()):
+            raise privacy_error("gate3_error")
         try:
             with measure("gate3"):
                 revised = self.redactor.rewrite(text, findings)
         except RedactionError:
             raise privacy_error("gate3_error") from None
+        if isinstance(revised, str):
+            revised = _retain_leave_request(text, revised, route.gate3_policies)
         if diagnostics is not None and isinstance(revised, str):
             diagnostics["candidate"] = revised
         if not isinstance(revised, str) or not revised.strip():

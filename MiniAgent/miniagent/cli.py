@@ -13,7 +13,7 @@ from .workspace import Workspace
 
 COMMANDS = [
     ("/model", "[别名]", "查看模型列表，或切换到指定模型"),
-    ("/sessions", "", "查看所有会话"),
+    ("/sessions", "", "查看可见会话"),
     ("/session", "ID", "切换会话及其绑定的工作区"),
     ("/new", "", "在当前工作区新建会话，沿用当前模型"),
     ("/pwd", "", "显示当前会话的工作区路径"),
@@ -36,9 +36,9 @@ class CommandCompleter(Completer):
                                  display_meta=(args + " " + description).strip())
 
 
-def show_sessions(store):
-    """接收会话存储，将所有会话摘要打印到终端，无返回值。"""
-    sessions = store.list()
+def show_sessions(store, *, hidden=False):
+    """接收会话存储，将会话摘要打印到终端，无返回值。"""
+    sessions = store.list(hidden=hidden)
     if not sessions:
         print("暂无会话")
     for session in sessions:
@@ -49,17 +49,23 @@ def run():
     """解析启动参数并运行对话循环，处理模型和会话命令。"""
     parser = argparse.ArgumentParser(description="MiniAgent：在当前目录打开 coding agent")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--session-list", action="store_true", help="显示所有会话")
-    group.add_argument("--delete-session", metavar="ID", help="删除指定会话（保留工作区文件）")
+    group.add_argument("--session-list", action="store_true", help="显示可见会话")
+    group.add_argument("--delete-session", metavar="ID", help="隐藏指定会话，保留本机记录")
+    group.add_argument("--hidden-sessions", action="store_true", help="查看隐藏的会话")
+    group.add_argument("--restore-session", metavar="ID", help="恢复隐藏的会话")
     group.add_argument("--session", metavar="ID", help="直接进入指定会话")
     args = parser.parse_args()
     store = SessionStore()
-    if args.session_list:
-        show_sessions(store)
+    if args.session_list or args.hidden_sessions:
+        show_sessions(store, hidden=args.hidden_sessions)
+        return
+    if args.restore_session:
+        store.restore(args.restore_session)
+        print("会话已恢复")
         return
     if args.delete_session:
         store.delete(args.delete_session)
-        print("会话已删除，工作区文件保留")
+        print("会话已隐藏，本机记录和工作区文件保留")
         return
     settings = load_settings()
     current_root = Path.cwd().resolve()

@@ -12,6 +12,7 @@ from .continuity import Continuity
 from .debug import DebugTraces, Trace
 from .demo_models import selected_gateway
 from .errors import GatewayError, invalid
+from .memory import history_over_budget, model_pressure, uses_local_detector
 from .privacy import PrivacyContext, PrivacyEngine
 from .profiles import Profile, ProfileStore
 from .review import RequestReviews
@@ -81,14 +82,13 @@ class GatewayService:
         action = "internal_error"
         mode = None
         capture = self.debug.begin(profile.id)
-        trace = Trace() if capture is not None or saving in ("masked", "full") else None
+        trace = Trace()
         archive = {}
         try:
             job.enter("detect")
             if saving == "full":
                 archive["received"] = deepcopy(body)
-            if trace:
-                trace.put("received", body)
+            trace.put("received", body)
             self.chat.validate(body)
             requested_alias = body["model"]
             alias = profile.resolve_alias(requested_alias)
@@ -96,13 +96,23 @@ class GatewayService:
             job.meta.update(model=alias, stream=bool(emit), policy=route.on_sensitive)
             continuous = profile.gate3_failure == "continue" and route.on_sensitive == "redact"
             adaptive = profile.gate3_failure == "adaptive" and route.on_sensitive == "redact" and route.gate2
+            limited = False
+            if route.gate2 and not adaptive:
+                local = uses_local_detector(route, profile.detector_models)
+                reason = ("history_size" if history_over_budget(body["messages"], local=local) else
+                          "memory_pressure" if local and model_pressure() else None)
+                if reason:
+                    job.pool.log(job.owner, "detector", reason, job.key, "WARN")
+                    if route.on_sensitive == "block":
+                        raise GatewayError(503, "detector_unavailable", "Detection exceeds the resource budget.")
+                    route = replace(route, gate2=False, gate3_policies=(), semantic_refs=())
+                    limited = True
             semantic = bool(route.gate3_policies)
             manual = semantic and profile.gate3_failure == "manual"
-            review_trace = (trace or Trace()) if manual else trace
             if self.accounts is not None and route.api_key_env is not None:
                 raise GatewayError(503, "upstream_key_unavailable", "Set this route's key in the account manager.")
             key = self.accounts.upstream_key(profile.id, route) if self.accounts is not None else None
-            if not (continuous or adaptive) and self.detectors is not None:
+            if route.gate2 and not (continuous or adaptive) and self.detectors is not None:
                 self.detectors.ensure_gate2(route)
             if session_id is not None:
                 db.use_session(session_id, alias, profile.route_version(alias))
@@ -111,7 +121,7 @@ class GatewayService:
 
             def prepare(selected):
                 return PrivacyContext(self.privacy, selected, mapping.values() if mapping else None,
-                                      mapping.types() if mapping else None, trace=review_trace,
+                                      mapping.types() if mapping else None, trace=trace,
                                       rewrite_diagnostics=diagnostics, file_edits=file_edits)
 
             ignored_gate3 = False
@@ -144,13 +154,13 @@ class GatewayService:
                     }:
                         raise
                     if manual:
-                        review_trace.put("review_source", body)
+                        trace.put("review_source", body)
                         job.enter("review")
                         decision = self.reviews.wait(profile.id, request_id, {
                             "route": alias, "issue": error.code, "client": job.meta["client"],
-                            "source": review_trace.stages.pop("review_source"),
+                            "source": trace.stages.pop("review_source"),
                             "reason": diagnostics.get("result") if error.code == "invalid_rewrite" else None,
-                            "findings": [hit for hit in review_trace.findings if hit["gate"] == "gate3"],
+                            "findings": [hit for hit in trace.findings if hit["gate"] == "gate3"],
                         }, disconnected)
                         if decision == "edit":
                             raise GatewayError(422, "review_edit_requested",
@@ -159,19 +169,20 @@ class GatewayService:
                         job.enter("detect")
                     ignored_gate3 = True
                     gate3_hits = context.counts["gate3"]
-                    if review_trace:
-                        review_trace.tokens.clear()
+                    trace.tokens.clear()
+                    trace.reset_changes()
                     context = prepare(replace(route, gate3_policies=(), semantic_refs=()))
                     context.counts["gate3"] = gate3_hits
                     forwarded = self.chat.request(body, context)
             elif not (continuous or adaptive):
                 forwarded = self.chat.request(body, context)
+            if limited and not fallback:
+                fallback = "l1"
             if mapping is not None:
                 mapping.save(context.restore_values, context.entity_types)
             if saving in ("masked", "full"):
                 archive["forwarded"] = forwarded
-            if trace:
-                trace.put("forwarded", forwarded)
+            trace.put("forwarded", forwarded)
             job.check()
             job.meta["hits"] = dict(context.counts)
             job.enter("upstream")
@@ -180,8 +191,7 @@ class GatewayService:
             elif fallback:
                 notices.append(fallback)
             upstream_options = {"managed_key": key}
-            if trace:
-                upstream_options["observe"] = lambda response: trace.put("upstream_reply", response)
+            upstream_options["observe"] = lambda response: trace.put("upstream_reply", response)
             if emit:
                 stream = Stream(emit, job, requested_alias, context,
                                 forwarded.get("stream_options", {}).get("include_usage", False))
@@ -208,9 +218,8 @@ class GatewayService:
             if continuous:
                 result, context, inbound = self.continuity.response(self.chat, response, requested_alias, context)
                 trace = context.trace
-                if trace and inbound:
-                    trace.put("response_fallback", inbound)
                 if inbound:
+                    trace.put("response_fallback", inbound)
                     notices.append(inbound)
                 fallback = fallback or inbound
             else:
@@ -219,8 +228,7 @@ class GatewayService:
                 archive["returned"] = result
             if stream:
                 stream.finish(result, notices)
-            if trace:
-                trace.put("returned", result)
+            trace.put("returned", result)
             action = "completed_gate3_ignored" if ignored_gate3 else "completed"
             if fallback:
                 action = f"completed_fallback_{fallback}"
@@ -230,16 +238,16 @@ class GatewayService:
             raise
         finally:
             hits = dict(context.counts) if context else {}
-            if trace:
-                if context:
-                    trace.put("mappings", [
-                        {"placeholder": token, "original": context.restore_values.get(token),
-                         "entity_type": entity, "restorable": token in context.restore_values}
-                        for token, entity in trace.tokens.items()
-                    ])
-                if capture is not None:
-                    self.debug.save(profile.id, request_id, capture, trace, action=action, hits=hits,
-                                    mapping_mode=mode, session_id=session_id)
+            if context:
+                trace.put("mappings", [
+                    {"placeholder": token, "original": context.restore_values.get(token),
+                     "entity_type": entity, "restorable": token in context.restore_values}
+                    for token, entity in trace.tokens.items()
+                ])
+            if "forwarded" not in trace.stages:
+                trace.reset_changes()
+            self.debug.save(profile.id, request_id, capture, trace, action=action, hits=hits,
+                            mapping_mode=mode, session_id=session_id)
             job.leave()
             job.action = action
             job.meta["hits"] = hits

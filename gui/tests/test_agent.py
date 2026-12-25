@@ -50,6 +50,37 @@ class AgentDesktopTest(unittest.TestCase):
         self.assertEqual(w.model.currentData(), "other")
         self.assertIsNone(w.process)
 
+    def test_hide_and_restore_chat(self):
+        w = self.widget
+        first = w.key
+        w.sessions[first]["title"] = "隐藏测试"
+        w.sessions[first]["messages"] = [{"role": "user", "content": "保留消息"}]
+        w.save()
+        w.text.setPlainText("未发送的草稿")
+        w.approved.add(first)
+        original = w.store.path(first).read_bytes()
+        w.remove_chat.click()
+        self.assertIsNone(w.key)
+        self.assertFalse(w.remove_chat.isEnabled())
+        self.assertNotIn(first, w.approved)
+        w.enter()
+        w.search.setText("保留消息")
+        self.assertEqual(w.threads.count(), 0)
+        self.assertEqual(w.store.path(first).read_bytes(), original)
+        with patch.object(gui.QInputDialog, "getItem", side_effect=lambda *args: (args[3][0], True)):
+            w.hidden_chats.click()
+        self.assertEqual(w.key, first)
+        self.assertEqual(w.text.toPlainText(), "未发送的草稿")
+        self.assertIn("保留消息", w.chat.toPlainText())
+        self.assertEqual(w.permission.currentIndex(), 0)
+        w.new()
+        current = w.key
+        w.text.setPlainText("另一条草稿")
+        w.delete(first)
+        self.assertEqual(w.key, current)
+        self.assertEqual(w.text.toPlainText(), "另一条草稿")
+        self.assertNotIn(first, w.sessions)
+
     def test_tui_reopen_and_search(self):
         store = sessions.SessionStore()
         saved = store.create(self.root / "project", "local")

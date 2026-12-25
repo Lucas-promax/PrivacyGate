@@ -16,6 +16,8 @@ MiniAgent/.miniagent/sessions/
 
 # workspace for agent
 workspace1
+workspace2
+workspace3
 
 # models
 /models/*

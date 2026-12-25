@@ -6,7 +6,24 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from ..openai_compat import ChatCompletionError
-from .prompts import ANALYZE, REWRITE, REWRITE_PARTS
+from .prompts import ANALYZE, REWRITE, REWRITE_PARTS, TASK_GUIDANCE
+
+
+# Keep a leading separator with its clause, and terminal punctuation with the
+# final clause. Do not split numbers, or turn runs of punctuation into many parts.
+_CLAUSE = re.compile(r"(?<=[^，。！？；,;!?\n])(?!(?<=\d),\d)(?=[，。！？；,;!?\n](?![，。！？；,;!?\n]|\s*$))")
+
+
+def _split_parts(gaps):
+    parts, groups = {}, []
+    for gap in gaps:
+        keys = []
+        for clause in _CLAUSE.split(gap):
+            key = f"p{len(parts)}"
+            parts[key] = clause
+            keys.append(key)
+        groups.append(keys)
+    return parts, groups
 
 
 class RedactionError(RuntimeError):
@@ -39,7 +56,7 @@ class AdversarialRedactor:
     def analyze(self, text: str, policies: Sequence[str], *, iteration: int = 1) -> str:
         try:
             return self._client.complete(
-                system=ANALYZE,
+                system=f"{ANALYZE}\n{TASK_GUIDANCE}" if self._placeholder_pattern else ANALYZE,
                 user=json.dumps({"policies": list(policies), "text": text}, ensure_ascii=False),
                 max_tokens=self._analysis_tokens,
             )
@@ -52,8 +69,9 @@ class AdversarialRedactor:
         tokens = pattern.findall(text) if pattern else []
         # Keep opaque identifiers out of generation. Only the application can reinsert them.
         if pattern and tokens:
-            parts = {f"p{i}": part for i, part in enumerate(pattern.split(text))}
-            fields = {"inferred_sensitive_information": pattern.sub("[REDACTED]", findings), "parts": parts}
+            parts, groups = _split_parts(pattern.split(text))
+            fields = {"inferred_sensitive_information": pattern.sub("[REDACTED]", findings),
+                      "parts": parts, "placeholder_after": [keys[-1] for keys in groups[:-1]]}
         else:
             fields = {"inferred_sensitive_information": findings, "text": text}
         try:
@@ -76,12 +94,15 @@ class AdversarialRedactor:
                 raise RedactionError(f"AR round {iteration} rewrite returned invalid parts")
             retained = set(keep)
             output = []
-            for i, (key, part) in enumerate(parts.items()):
+            for i, keys in enumerate(groups):
                 if i:
                     output.append(tokens[i - 1])
-                if key in retained:
-                    output.append(part)
-                elif part and 0 < i < len(tokens):
+                kept = "".join(parts[key] for key in keys if key in retained)
+                if kept:
+                    if not i and keys[0] not in retained:
+                        kept = kept.lstrip("，。！？；,;!? \n")
+                    output.append(kept)
+                elif parts[keys[0]] and 0 < i < len(tokens):
                     # Separate restored values when their connecting text was removed.
                     output.append(" ")
             return "".join(output)

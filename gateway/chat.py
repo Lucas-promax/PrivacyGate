@@ -37,10 +37,17 @@ class Field:
 
     # 按字段类型调用隐私上下文，原地更新对应的文本或工具参数。
     def apply(self, context: PrivacyContext, *, outgoing: bool):
+        before = self.owner[self.key]
         if self.kind == "tool_arguments":
-            self.owner[self.key] = context.tool_arguments(self.owner["name"], self.owner[self.key], outgoing=outgoing)
+            after = context.tool_arguments(self.owner["name"], before, outgoing=outgoing)
+        elif not outgoing:
+            after = context.restore(before)
         else:
-            self.owner[self.key] = context.transform(self.owner[self.key], self.kind, outgoing=outgoing)
+            after = context.transform(before, self.kind, outgoing=True)
+        self.owner[self.key] = after
+        if getattr(context, "trace", None) and before != after:
+            kind = self.key if self.key in ("reasoning_content", "refusal") else self.kind
+            context.trace.change(before, after, kind, outgoing)
 
 
 # 条件不成立时抛出协议参数错误。
@@ -232,8 +239,6 @@ class ChatCompletions:
 
         payload["model"] = alias
         for field in fields:
-            if field.kind == "tool_arguments":
+            if field.kind in ("tool_arguments", "assistant"):
                 field.apply(context, outgoing=False)
-            elif field.kind == "assistant":
-                field.owner[field.key] = context.restore(field.owner[field.key])
         return payload

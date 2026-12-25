@@ -174,9 +174,9 @@ class MainWindow(QMainWindow):
         self.navigation = QButtonGroup(self)
         for key, name, view in (
             ("overview", "网关总览", self.overview.view),
-            *self.workbench.views,
             ("routes", "上游路由", self.route_page.view),
             ("semantic", "语义规则", self.semantic_page.view),
+            *self.workbench.views,
             ("preview", "双向测试台", self.preview.view),
             ("scan", "仓库静态扫描", self.scanner.view),
             ("admin", "账号管理", self.admin.view),
@@ -227,9 +227,9 @@ class MainWindow(QMainWindow):
 
     # 刷新当前输入法状态。
     def update_input_mode(self):
-        self.input_mode.setText(("中" if self.pinyin.chinese else "英") if self.pinyin.local else "拼音")
-        self.input_mode.setToolTip("应用内离线拼音。输入框中单按 Shift 切换中英文。"
-                                   if self.pinyin.local else "点击启用应用内离线拼音。")
+        self.input_mode.setText(("中" if self.pinyin.chinese else "英") if self.pinyin.local else "系统")
+        self.input_mode.setToolTip("单按 Shift 切换中英文，数字或鼠标选词，- / = 翻页。"
+                                   if self.pinyin.local else "当前使用系统输入法。点击切换到内置拼音，再次点击恢复系统输入法。")
 
     # 切换应用的深浅色主题。
     def toggle_theme(self):

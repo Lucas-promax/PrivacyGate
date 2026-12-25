@@ -17,6 +17,8 @@ from .agent_widgets import Composer, ToolDetails, Transcript
 from .choice import ChoiceBox
 from .config import DATA_ROOT, INSTALL_ROOT, is_loopback, load_settings
 from .model_dialog import ModelDialog
+from .input_method import configure_input_method
+from .pinyin_input import PinyinInput
 from .sessions import SessionStore
 
 COMMANDS = {
@@ -158,7 +160,11 @@ class MiniAgent(QWidget):
         self.threads.setContextMenuPolicy(Qt.CustomContextMenu)
         self.threads.customContextMenuRequested.connect(self.context_menu)
         left.addWidget(self.threads, 1)
-        left.addWidget(label("  本机保存 · 最近 10 个会话", "hint"))
+        self.remove_chat = button("删除当前对话", self.delete)
+        self.remove_chat.setToolTip("仅从列表隐藏，保留本机记录和工作区文件")
+        self.hidden_chats = button("已隐藏", self.restore_chat)
+        self.hidden_chats.setToolTip("查看并恢复隐藏的对话")
+        line(left, self.remove_chat, None, self.hidden_chats)
         if embedded:
             left.addWidget(button("连接 PrivacyGate…", self.connect_provider.emit, "navItem"))
         line(left, button("模型设置", self.configure, "navItem"), None, button("切换主题", self.theme))
@@ -400,6 +406,7 @@ class MiniAgent(QWidget):
         if remember:
             self.drafts[self.key] = self.text.toPlainText()
         self.key = key
+        self.remove_chat.setEnabled(bool(key))
         session = self.sessions.get(key, {})
         path = session.get("workspace", "")
         self.title.setText(session.get("title", "新对话"))
@@ -487,16 +494,22 @@ class MiniAgent(QWidget):
     def context_menu(self, point):
         item = self.threads.itemAt(point)
         if item and item.data(Qt.UserRole) in self.sessions:
-            self.switch(item.data(Qt.UserRole))
-            self.menu()
+            self.menu(item.data(Qt.UserRole), self.threads.viewport().mapToGlobal(point))
 
-    def menu(self):
-        if self.process or not self.key:
+    def menu(self, key=None, position=None):
+        key = key or self.key
+        if self.process or not key:
             return
         menu = QMenu(self)
-        menu.addAction("重命名", self.rename)
-        menu.addAction("删除对话", self.delete)
-        menu.exec(self.more.mapToGlobal(self.more.rect().bottomLeft()))
+        rename = menu.addAction("重命名")
+        remove = menu.addAction("删除对话（仅隐藏）")
+        action = menu.exec(position or self.more.mapToGlobal(self.more.rect().bottomLeft()))
+        if action == remove:
+            self.delete(key)
+        elif action == rename:
+            self.switch(key)
+            self.rename()
+        menu.deleteLater()
 
     # 更新选中会话的名称。
     def rename(self):
@@ -505,15 +518,42 @@ class MiniAgent(QWidget):
             self.sessions[self.key]["title"] = name.strip()[:80]
             self.save()
 
-    # 删除选中的会话。
-    def delete(self):
-        if QMessageBox.question(self, "删除对话", "删除本机对话记录？工作区文件会保留。") != QMessageBox.Yes:
+    def delete(self, key=None):
+        key = key or self.key
+        if self.process or key not in self.sessions:
             return
-        self.store.delete(self.key)
-        self.approved.discard(self.key)
-        self.drafts.pop(self.key, None)
+        try:
+            self.store.delete(key)
+        except OSError as exc:
+            self.status.setText(f"隐藏对话失败：{exc}")
+            return
+        self.approved.discard(key)
         self.refresh()
-        self.switch(next(iter(self.sessions), None), remember=False)
+        if self.key not in self.sessions:
+            self.switch(next(iter(self.sessions), None))
+        self.status.setText("对话已隐藏，可在侧栏「已隐藏」中恢复。")
+
+    def restore_chat(self):
+        if self.process or not self.store:
+            return
+        try:
+            hidden = self.store.list(hidden=True)
+            if not hidden:
+                self.status.setText("暂无隐藏的对话。")
+                return
+            choices = {f'{s["title"][:40]} · {Path(s["workspace"]).name} · {s["id"]}': s for s in hidden}
+            choice, ok = QInputDialog.getItem(self, "已隐藏的对话", "选择要恢复的对话", list(choices), 0, False)
+            if not ok:
+                return
+            session = choices[choice]
+            self.store.restore(session["id"])
+        except (OSError, ValueError) as exc:
+            self.status.setText(f"恢复对话失败：{exc}")
+            return
+        self.search.clear()
+        self.collapsed.discard(session["workspace"])
+        self.refresh()
+        self.switch(session["id"])
 
     # 根据会话历史刷新消息显示。
     def render(self):
@@ -601,6 +641,8 @@ class MiniAgent(QWidget):
         self.send.setToolTip("停止生成" if running else "Enter 发送，Shift+Enter 换行")
         for widget in (self.threads, self.model, self.permission, self.more):
             widget.setEnabled(not running)
+        self.remove_chat.setEnabled(not running and bool(self.key))
+        self.hidden_chats.setEnabled(not running)
         self.text.setReadOnly(running)
         self.search.setEnabled(not running)
 
@@ -788,7 +830,9 @@ class MiniAgent(QWidget):
 
 # 创建独立 MiniAgent 窗口并启动 Qt 事件循环。
 def main():
+    configure_input_method()
     app = QApplication(sys.argv)
+    app.privacygate_input = PinyinInput(app)
     app.setStyle("Fusion")
     widget = MiniAgent()
     widget.resize(1160, 800)

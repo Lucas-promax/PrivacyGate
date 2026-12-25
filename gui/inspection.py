@@ -6,8 +6,9 @@ from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QMessageBox, QSplitter, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QSizePolicy, QSplitter, QTabWidget, QVBoxLayout, QWidget
 
+from .comparison import Comparison
 from .files import save_dialog
 from .semantic import SelectionDialog, item_name
 from .widgets import (
@@ -416,21 +417,25 @@ class DebugPage:
         self.app = app
         self.events = []
         self.sessions = []
-        self.capturing = False
         self.selected_request = None
         self.selected_session = None
+        self.audit_pending = False
         self.audit_offset = 0
         self.session_offset = 0
         self.mapping_offset = 0
         self.page_size = 30
-        self.view, layout = page("Debug 调试台", "通过真实请求跟踪隐私处理，并查看当前账号的数据库记录。")
+        self.view, layout = page("Debug 调试台", "自动抓取请求和回复原文，可能含敏感信息。抓取缓存仅存于内存，每条保留 15 分钟，全局最多 32 条。")
         self.tabs = QTabWidget()
+        self.tabs.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        self.tabs.setMinimumHeight(598)
         self.tabs.addTab(self.build_trace(), "真实请求链路")
         self.tabs.addTab(self.build_database(), "SQLite 与会话映射")
         self.tabs.currentChanged.connect(self.enter)
         layout.addWidget(self.tabs, 1)
-        self.timer = QTimer(self.view, interval=12000)
-        self.timer.timeout.connect(self.refresh_status)
+        self.expiry = QTimer(self.view, singleShot=True)
+        self.expiry.timeout.connect(self.expire_trace)
+        self.timer = QTimer(self.view, interval=4000)
+        self.timer.timeout.connect(self.poll_audit)
         self.timer.start()
 
     # 构建请求调试跟踪界面。
@@ -439,17 +444,9 @@ class DebugPage:
         outer = QVBoxLayout(frame)
         outer.setContentsMargins(12, 12, 12, 12)
         outer.setSpacing(12)
-        capture, box = card()
-        row = QHBoxLayout()
-        self.capture_label = label("抓取已关闭", "sectionTitle")
-        row.addWidget(self.capture_label, 1)
-        self.capture_action = button("开启抓取", self.toggle_capture, "primary")
-        row.addWidget(self.capture_action)
-        box.addLayout(row)
-        box.addWidget(label("开启后记录接下来 15 分钟的原文。关闭抓取会清除链路原文，SQLite 审计继续记录。", "muted", wrap=True))
-        outer.addWidget(capture)
-
         audit, box = card()
+        box.setContentsMargins(14, 10, 14, 10)
+        box.setSpacing(8)
         row = QHBoxLayout()
         row.addWidget(label("请求审计 · SQLite", "sectionTitle"), 1)
         row.addWidget(button("刷新", lambda: self.refresh_audit(0)))
@@ -458,12 +455,14 @@ class DebugPage:
         row.addWidget(self.audit_newer)
         row.addWidget(self.audit_older)
         box.addLayout(row)
-        self.audit = table(("请求 ID", "时间", "路由", "结果", "Gate 1 / 2 / 3", "耗时"))
+        self.audit = table(("请求 ID", "时间", "路由", "结果", "命中 1/2/3", "耗时"))
         self.audit.setMinimumHeight(130)
         self.audit.itemSelectionChanged.connect(self.load_trace)
         box.addWidget(self.audit)
 
-        chain, box = card("所选请求的处理阶段")
+        chain, box = card()
+        box.setContentsMargins(14, 10, 14, 10)
+        box.setSpacing(8)
         self.trace_status = label("选择一条已抓取的请求。", "muted", wrap=True)
         row = QHBoxLayout()
         row.addWidget(self.trace_status, 1)
@@ -472,14 +471,18 @@ class DebugPage:
         row.addWidget(self.export_button)
         box.addLayout(row)
         self.stages = {}
+        self.trace_tabs = QTabWidget()
+        self.comparison = Comparison()
+        self.trace_tabs.addTab(self.comparison, "简明对照")
         tabs = QTabWidget()
         for step, title in self.STAGES.items():
             self.stages[step] = editor("此阶段无数据", readonly=True, height=145)
             self.stages[step].setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
             tabs.addTab(self.stages[step], title)
         self.findings = findings_table()
-        tabs.insertTab(1, self.findings, "检测与提取")
-        box.addWidget(tabs, 1)
+        self.trace_tabs.addTab(tabs, "完整链路")
+        self.trace_tabs.addTab(self.findings, "检测与提取")
+        box.addWidget(self.trace_tabs, 1)
         splitter = QSplitter(Qt.Orientation.Vertical)
         splitter.setChildrenCollapsible(False)
         splitter.setHandleWidth(9)
@@ -498,6 +501,8 @@ class DebugPage:
         outer = QVBoxLayout(frame)
         outer.setContentsMargins(12, 12, 12, 12)
         sessions, box = card()
+        box.setContentsMargins(14, 10, 14, 10)
+        box.setSpacing(8)
         row = QHBoxLayout()
         row.addWidget(label("SQLite 会话记录", "sectionTitle"), 1)
         row.addWidget(button("刷新", lambda: self.refresh_sessions(0)))
@@ -510,6 +515,8 @@ class DebugPage:
         self.session_table.itemSelectionChanged.connect(self.load_mappings)
         box.addWidget(self.session_table)
         mapping, box = card()
+        box.setContentsMargins(14, 10, 14, 10)
+        box.setSpacing(8)
         row = QHBoxLayout()
         row.addWidget(label("所选会话的映射", "sectionTitle"), 1)
         self.mapping_newer = button("上一页", lambda: self.fetch_mappings(self.mapping_offset - self.page_size))
@@ -537,7 +544,6 @@ class DebugPage:
 
     # 重新获取调试页面所需的数据。
     def refresh(self):
-        self.refresh_status()
         self.refresh_audit(0)
         self.refresh_sessions(0)
 
@@ -546,21 +552,19 @@ class DebugPage:
         if self.tabs.currentIndex() == 1:
             self.refresh_sessions(self.session_offset)
         else:
-            self.refresh_status()
             self.refresh_audit(self.audit_offset)
 
     # 清理当前账号的调试视图。
     def clear(self):
         self.events = []
         self.sessions = []
+        self.audit_pending = False
         self.audit_offset = 0
         self.session_offset = 0
         self.selected_request = None
         self.selected_session = None
-        self.capturing = False
-        self.capture_label.setText("抓取已关闭")
-        self.capture_action.setText("开启抓取")
-        self.capture_action.setEnabled(True)
+        self.trace_tabs.setCurrentIndex(0)
+        self.audit_load = None
         for control in (self.audit_newer, self.audit_older, self.session_newer, self.session_older,
                         self.mapping_newer, self.mapping_older):
             control.setEnabled(False)
@@ -580,51 +584,38 @@ class DebugPage:
 
     # 清空当前展示的请求详情。
     def clear_trace(self):
+        self.expiry.stop()
         self.export_button.setEnabled(False)
+        self.comparison.clear()
         for widget in self.stages.values():
             widget.clear()
         show_findings(self.findings, [])
 
-    # 刷新网关调试抓取状态。
-    def refresh_status(self):
-        if self.app.can_manage and self.app.current_page == "debug":
-            self.app.request("GET", "/account/debug", callback=self.show_capture)
+    def expire_trace(self):
+        self.clear_trace()
+        self.trace_status.setText("该请求的原文抓取已过期，审计记录仍可查看。")
 
-    # 显示当前原文抓取设置。
-    def show_capture(self, payload):
-        previous, self.capturing = self.capturing, payload["enabled"]
-        self.capture_action.setText("关闭并清除抓取" if self.capturing else "开启抓取")
-        self.capture_label.setText(f"正在抓取 · 剩余约 {(payload['remaining_seconds'] + 59) // 60} 分钟"
-                                   if self.capturing else "抓取已关闭")
-        if previous and not self.capturing:
-            self.selected_request = None
-            self.clear_trace()
-            self.trace_status.setText("原文抓取已清除。")
-
-    # 修改当前账号的原文抓取状态。
-    def toggle_capture(self):
-        enable = not self.capturing
-        if enable and QMessageBox.question(
-            self.app, "开启真实请求抓取",
-            "接下来 15 分钟的请求可能包含凭证和个人信息。原文只在网关进程的内存中保留。开启抓取？",
-        ) != QMessageBox.StandardButton.Yes:
-            return
-        self.capture_action.setEnabled(False)
-        self.app.request("PUT", "/account/debug", body={"enabled": enable}, callback=self.show_capture,
-                         settled=lambda: self.capture_action.setEnabled(True))
+    def poll_audit(self):
+        if (self.app.current_page == "debug" and self.tabs.currentIndex() == 0
+                and self.audit_offset == 0 and not self.audit_pending):
+            self.refresh_audit(0)
 
     # 重新获取审计记录。
     def refresh_audit(self, offset):
         if not self.app.can_manage:
             return
+        self.audit_pending = True
+        ticket = self.audit_load = object()
         path = f"/admin/audit?limit={self.page_size + 1}&offset={max(0, offset)}"
 
         def result(payload):
+            if ticket is not self.audit_load:
+                return
             self.audit_offset = max(0, offset)
             events = payload["events"]
             self.audit_newer.setEnabled(self.audit_offset > 0)
             self.audit_older.setEnabled(len(events) > self.page_size)
-            if self.events == events[:self.page_size]:
+            if self.events == events[:self.page_size] and self.events:
                 return
             self.events = events[:self.page_size]
             selected = self.selected_request
@@ -638,7 +629,10 @@ class DebugPage:
             if row is not None:
                 self.audit.selectRow(row)
 
-        self.app.request("GET", path, callback=result)
+        def settled():
+            if ticket is self.audit_load:
+                self.audit_pending = False
+        self.app.request("GET", path, callback=result, settled=settled)
 
     # 加载选中请求的处理跟踪详情。
     def load_trace(self):
@@ -661,6 +655,8 @@ class DebugPage:
             for step, text in payload["stages"].items():
                 if step in self.stages:
                     self.stages[step].setPlainText(text)
+            self.expiry.start(int(payload.get("remaining_seconds", 900) * 1000))
+            self.comparison.show_trace(payload)
             show_findings(self.findings, payload["findings"])
             mapping = MAPPING_MODES.get(payload["mapping_mode"], "尚未建立")
             details = f"{request_id} · 映射 {mapping}"

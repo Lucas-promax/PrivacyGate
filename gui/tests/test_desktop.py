@@ -191,7 +191,6 @@ class DesktopTest(unittest.TestCase):
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
             preview.export_button.click()
         self.assertIn("[PG_", json.loads(path.read_text())["forwarded"])
-        client.put("/account/debug", json={"enabled": True}).raise_for_status()
         token = client.post("/account/tokens", json={"label": "test"}).raise_for_status().json()["token"]
         engine = app.state.gateway.privacy
         engine.ner.detect = lambda _: []
@@ -233,6 +232,12 @@ class DesktopTest(unittest.TestCase):
         key = responses[1].headers["x-request-id"]
         debug.audit.selectRow(next(i for i, row in enumerate(debug.events) if row["request_id"] == key))
         self.wait(debug.export_button.isEnabled)
+        self.assertIs(debug.trace_tabs.currentWidget(), debug.comparison)
+        summary = debug.comparison.toPlainText()
+        self.assertIn("出站脱敏", summary)
+        self.assertIn("回复回填", summary)
+        self.assertEqual(summary.count("demo@example.com"), 2)
+        self.assertNotIn("model", summary)
         path = root / "result.json"
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
             debug.export_button.click()
@@ -297,11 +302,17 @@ class DesktopTest(unittest.TestCase):
         key = history.record["id"]
         history.filter()
         self.assertEqual(history.record["id"], key)
-        history.replay()
-        board = console.workbench.dashboard
-        board.full()
-        self.qt.processEvents()
-        board.full()
+        self.assertEqual(list(console.nav)[:3], ["overview", "routes", "semantic"])
+        self.assertNotIn("demo", console.nav)
+        board = history.dashboard
+        self.assertIs(history.tabs.currentWidget(), board.view)
+        self.assertEqual(board.record["id"], key)
+        board.nodes[2].click()
+        self.assertEqual(board.index, 2)
+        board.live()
+        self.assertTrue(board.follow)
+        self.assertFalse({"回放", "对照差异", "切换全屏"} &
+                         {item.text() for item in history.view.findChildren(QPushButton)})
         console.navigate("logs")
         self.wait(lambda: "gateway" in console.workbench.lines.toPlainText())
         console.close()

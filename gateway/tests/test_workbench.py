@@ -39,6 +39,8 @@ class WorkbenchTest(unittest.TestCase):
         masked = body["messages"][-1]["content"]
         self.assertNotIn("alice@", masked)
         parts = [dict(content=c) for c in masked]
+        if getattr(self, "reasoning", False):
+            parts[:0] = [{"reasoning_content": "think@"}, {"reasoning_content": "example.com"}]
         if self.long:
             parts.append({"content": "Z"*26000+"end-of-message"})
         if self.calls:
@@ -60,6 +62,10 @@ class WorkbenchTest(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         self.assertTrue(result.text.endswith("data: [DONE]\n\n"), result.text)
         return result
+
+    def test_stream_reasoning_passes_through(self):
+        self.reasoning = True
+        self.assertIn("think@example.com", self.send().text)
 
     def test_stream_and_history(self):
         path = "/account/history"

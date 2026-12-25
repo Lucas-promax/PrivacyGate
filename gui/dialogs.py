@@ -45,6 +45,7 @@ class AuthDialog(QDialog):
         password_row.addWidget(self.password, 1)
         password_row.addWidget(self.visibility)
         for field in (self.password, self.confirm):
+            field.setProperty("secretInput", True)
             field.setMaxLength(256)
         form = QFormLayout()
         form.addRow("操作", self.mode)

@@ -38,3 +38,21 @@ class MemoryTests(TestCase):
         with patch.object(runtime, "_probe") as probe, self.assertRaises(GatewayError):
             runtime._ensure("gate2", "local", ["worker"])
         probe.assert_not_called()
+
+    def test_uie_rejects_oversized_and_low_memory_work_before_inference(self):
+        from fastapi.testclient import TestClient
+        from gateway.uie_worker import create_worker
+
+        worker = create_worker("cpu", "base")
+        worker.state.detector = Mock()
+        worker.state.detector.detect.return_value = []
+        # Skip the Paddle lifespan. Exercise the real HTTP handler with a fake model.
+        client = TestClient(worker)
+        self.addCleanup(client.close)
+        self.assertEqual(client.post("/detect", json={"text": "长"*1537}).status_code, 413)
+        with patch("gateway.memory.headroom", return_value=0):
+            self.assertEqual(client.post("/detect", json={"text": "short"}).status_code, 503)
+        worker.state.detector.detect.assert_not_called()
+        with patch("gateway.memory.headroom", return_value=1024*MIB):
+            self.assertEqual(client.post("/detect", json={"text": "ok"}).status_code, 200)
+        worker.state.detector.detect.assert_called_once_with("ok")

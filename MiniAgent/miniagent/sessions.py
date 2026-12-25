@@ -33,15 +33,20 @@ class SessionStore:
 
     def save(self, session):
         """接收会话字典，更新时间并通过临时文件替换保存，无返回值。"""
-        target = self.path(session["id"])
         with (self.directory / ".lock").open("a") as lock:
             flock(lock, LOCK_EX)
-            session["updated_at"] = datetime.now(timezone.utc).isoformat()
-            with NamedTemporaryFile("w", dir=self.directory, encoding="utf-8", delete=False) as f:
-                json.dump(session, f, ensure_ascii=False, indent=2)
-            Path(f.name).replace(target)
-            for old in self.list()[MAX_SESSIONS:]:
-                self.path(old["id"]).unlink(missing_ok=True)
+            self._save(session)
+
+    def _save(self, session, *, restore=False):
+        target = self.path(session["id"])
+        session["updated_at"] = datetime.now(timezone.utc).isoformat()
+        with NamedTemporaryFile("w", dir=self.directory, encoding="utf-8", delete=False) as f:
+            json.dump(session, f, ensure_ascii=False, indent=2)
+        Path(f.name).replace(target)
+        if restore:
+            target.with_suffix(".hidden").unlink(missing_ok=True)
+        for old in self.list()[MAX_SESSIONS:]:
+            self.path(old["id"]).with_suffix(".hidden").touch(mode=0o600)
 
     def load(self, session_id):
         """接收会话 ID，读取并返回会话字典，记录无效时抛出异常。"""
@@ -52,16 +57,36 @@ class SessionStore:
             raise ValueError("会话 ID 不匹配")
         return session
 
-    def list(self):
-        """返回按更新时间倒序排列的会话列表，跳过损坏记录。"""
+    def list(self, *, hidden=False):
+        """默认返回可见会话。查看隐藏项时只保留摘要，避免同时载入所有历史正文。"""
         sessions = []
-        for path in self.directory.glob("*.json"):
+        for path in self.directory.glob("*.hidden" if hidden else "*.json"):
+            if not hidden and path.with_suffix(".hidden").exists():
+                continue
             try:
-                sessions.append(self.load(path.stem))
+                session = self.load(path.stem)
             except (ValueError, OSError):
                 continue
+            if hidden:
+                session = {k: session[k] for k in ("id", "model", "workspace", "title", "updated_at")}
+            sessions.append(session)
         return sorted(sessions, key=lambda s: s["updated_at"], reverse=True)
 
     def delete(self, session_id):
-        """接收会话 ID，删除其记录文件，无返回值。"""
-        self.path(session_id).unlink()
+        """只写隐藏标记，保留原始会话文件和工作区。"""
+        target = self.path(session_id)
+        with (self.directory / ".lock").open("a") as lock:
+            flock(lock, LOCK_EX)
+            if not target.is_file():
+                raise FileNotFoundError("会话不存在")
+            target.with_suffix(".hidden").touch(mode=0o600)
+
+    def restore(self, session_id):
+        """恢复到最近列表，列表满时自动隐藏最早的会话。"""
+        target = self.path(session_id)
+        with (self.directory / ".lock").open("a") as lock:
+            flock(lock, LOCK_EX)
+            if target.with_suffix(".hidden").exists():
+                self._save(self.load(session_id), restore=True)
+            elif not target.is_file():
+                raise FileNotFoundError("会话不存在")

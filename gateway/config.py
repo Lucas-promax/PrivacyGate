@@ -70,6 +70,7 @@ class Route:
     on_sensitive: str = "redact"
     semantic_refs: tuple[str, ...] = ()
 
+    # 校验路由地址、凭据和检测策略，统一旧版配置中的回填设置。
     def __post_init__(self):
         endpoint(self.base_url)
         timeout_value(self.timeout)
@@ -93,6 +94,7 @@ class Route:
             not isinstance(key, str) or not ITEM_ID.fullmatch(key) for key in self.semantic_refs
         ) or len(set(self.semantic_refs)) != len(self.semantic_refs):
             raise ValueError("Invalid semantic rule or group references")
+        # 语义改写前需要实体检测提供的敏感区间，启用 Gate 3 时必须同时启用 Gate 2。
         if self.gate3_enabled and not self.gate2:
             raise ValueError("Gate 3 requires Gate 2")
         object.__setattr__(self, "gate3_policies", tuple(self.gate3_policies))
@@ -109,6 +111,7 @@ class Gate2Settings:
     url: str = "http://127.0.0.1:8788"
     timeout: float = 30
 
+    # 校验本地实体服务地址和超时时间。
     def __post_init__(self):
         endpoint(self.url, local=True)
         timeout_value(self.timeout)
@@ -120,6 +123,7 @@ class Gate3Settings:
     model: str = "qwen3-4b-instruct-2507"
     timeout: float = 60
 
+    # 校验本地语义服务地址、模型名和超时时间。
     def __post_init__(self):
         endpoint(self.base_url, local=True)
         timeout_value(self.timeout)

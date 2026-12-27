@@ -25,6 +25,7 @@ def cipher_for(profile):
 
 
 class SessionMappings:
+    # 初始化按账号和会话隔离的内存映射。
     def __init__(self):
         self._lock = Lock()
         self._memory = {}
@@ -36,7 +37,8 @@ class SessionMappings:
             return "request"
         return profile.mapping_mode
 
-    # 按映射模式读取指定会话的占位符映射快照。
+    # 按账号配置选择请求级、内存会话或持久化映射。
+    # 缺少会话 ID、密钥无效或解密失败时退回请求级，返回实际模式和可用快照。
     def open(self, profile, db, session_id):
         if session_id is None or profile.mapping_mode == "request":
             return "request", None
@@ -54,6 +56,7 @@ class SessionMappings:
                 scope_data = associated_data(profile.id, session_id, token, expires)
                 original = cipher.decrypt(value[:12], value[12:], scope_data).decode("utf-8")
                 entries[token] = MappingEntry(original, entity_type, expires)
+        # 任一条映射校验失败就放弃整份快照，避免只还原部分历史内容。
         except (InvalidTag, UnicodeError, ValueError):
             return "request", None
         return "persistent", MappingSnapshot(self, profile, db, session_id, entries, cipher)
@@ -104,6 +107,7 @@ class MappingEntry:
 
 
 class MappingSnapshot:
+    # 保存本次请求开始时的会话映射快照。
     def __init__(self, store, profile, db, session_id, entries, cipher=None):
         self.store = store
         self.profile = profile
@@ -123,6 +127,7 @@ class MappingSnapshot:
     # 更新本次处理后的会话映射，并按配置加密持久化。
     def save(self, restore_values, types):
         expires = int(time()) + self.profile.mapping_ttl_seconds
+        # 只有新映射设置有效期，复用旧占位符不会延长原有期限。
         added = {token: MappingEntry(value, types[token], expires)
                  for token, value in restore_values.items() if token not in self.entries}
         if self.cipher is None:
@@ -130,6 +135,7 @@ class MappingSnapshot:
             entries.update(added)
             self.store._save_memory((self.profile.id, self.session_id), entries)
             return
+        # 本轮撤销还原权限的占位符也要从持久化记录中删除。
         removed = self.entries.keys() - restore_values.keys()
         encrypted = []
         for token, entry in added.items():

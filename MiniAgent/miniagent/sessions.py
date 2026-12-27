@@ -37,6 +37,7 @@ class SessionStore:
             flock(lock, LOCK_EX)
             self._save(session)
 
+    # 在持锁状态下原子替换会话文件，按最近更新时间维护可见列表。
     def _save(self, session, *, restore=False):
         target = self.path(session["id"])
         session["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -45,6 +46,7 @@ class SessionStore:
         Path(f.name).replace(target)
         if restore:
             target.with_suffix(".hidden").unlink(missing_ok=True)
+        # 超出最近列表上限的会话只加隐藏标记，仍可恢复。
         for old in self.list()[MAX_SESSIONS:]:
             self.path(old["id"]).with_suffix(".hidden").touch(mode=0o600)
 

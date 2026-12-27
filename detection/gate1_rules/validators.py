@@ -56,6 +56,7 @@ def validate(name, value):
     if name in {'hex_entropy', 'base64_entropy'}:
         if len(set(value.lower())) < 6 or value.isdigit():
             return False, None, None
+        # 纯十六进制串交给专门的熵规则，避免重复报告。
         if name == 'base64_entropy' and re.fullmatch(r'[a-fA-F0-9]+', value):
             return False, None, None
         limit = 3.0 if name == 'hex_entropy' else 4.5

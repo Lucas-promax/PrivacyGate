@@ -8,6 +8,7 @@ from .errors import GatewayError, invalid
 
 
 class RequestReviews:
+    # 初始化待确认请求列表和访问锁。
     def __init__(self):
         self._pending = {}
         self._lock = Lock()
@@ -26,6 +27,7 @@ class RequestReviews:
             while not ready.wait(.25):
                 if self._expired(item):
                     break
+            # 确认与断开连接可能同时发生，唤醒后再次检查请求是否有效。
             if self._expired(item):
                 raise GatewayError(408, "review_expired", "Local review expired without sending the request.")
             return item["decision"]

@@ -61,6 +61,7 @@ class Workspace:
         else:
             source = self.entry(args["source"])
             target = self.entry(args["destination"])
+            # 失效的符号链接也占用目标路径，不能直接覆盖。
             if target.exists() or target.is_symlink():
                 raise ValueError("目标已存在，请先删除或选择新路径")
             if target.is_relative_to(source):
@@ -107,11 +108,13 @@ class Workspace:
         target = self.path(args["path"])
         if target.exists() and not target.is_file():
             raise ValueError("目标必须是普通文件")
+        # 多个路径可能指向同一文件，写入会同时修改其他路径下的内容。
         if target.exists() and target.stat().st_nlink > 1:
             raise ValueError("禁止修改硬链接文件")
         if name == "replace_text":
             content = self.read(args["path"])
             old = args["old"]
+            # 要求原文唯一，避免模型给出的片段同时匹配多处。
             if not old or content.count(old) != 1:
                 raise ValueError("old 必须非空且精确出现一次")
             content = content.replace(old, args["new"], 1)

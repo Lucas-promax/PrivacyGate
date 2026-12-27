@@ -14,6 +14,7 @@ from .prompts import ANALYZE, REWRITE, REWRITE_PARTS, TASK_GUIDANCE
 _CLAUSE = re.compile(r"(?<=[^，。！？；,;!?\n])(?!(?<=\d),\d)(?=[，。！？；,;!?\n](?![，。！？；,;!?\n]|\s*$))")
 
 
+# 给占位符之间的子句编号，记录每段对应的编号顺序。
 def _split_parts(gaps):
     parts, groups = {}, []
     for gap in gaps:
@@ -31,6 +32,7 @@ class RedactionError(RuntimeError):
 
 
 class _ChatClient(Protocol):
+    # 约定语义模型客户端的文本生成接口。
     def complete(self, *, system: str, user: str, max_tokens: int) -> str: ...
 
 
@@ -63,12 +65,14 @@ class AdversarialRedactor:
         except ChatCompletionError as error:
             raise RedactionError(f"AR round {iteration} analysis failed: {error}") from None
 
-    # 根据隐私线索生成改写文本并校验占位符。
+    # 根据隐私线索改写文本。无占位符时直接读取模型生成的正文。
+    # 有占位符时只让模型选择保留的子句，由本地代码按原顺序组装结果。
     def rewrite(self, text: str, findings: str, *, iteration: int = 1) -> str:
         pattern = self._placeholder_pattern
         tokens = pattern.findall(text) if pattern else []
         # Keep opaque identifiers out of generation. Only the application can reinsert them.
         if pattern and tokens:
+            # 按占位符切分原文，再为每段中的子句编号。模型只选择要保留的编号。
             parts, groups = _split_parts(pattern.split(text))
             fields = {"inferred_sensitive_information": pattern.sub("[REDACTED]", findings),
                       "parts": parts, "placeholder_after": [keys[-1] for keys in groups[:-1]]}
@@ -94,6 +98,7 @@ class AdversarialRedactor:
                 raise RedactionError(f"AR round {iteration} rewrite returned invalid parts")
             retained = set(keep)
             output = []
+            # 按原文顺序拼回子句，在相邻两段之间插回原占位符。
             for i, keys in enumerate(groups):
                 if i:
                     output.append(tokens[i - 1])

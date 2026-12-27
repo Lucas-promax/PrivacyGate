@@ -23,6 +23,7 @@ def adaptive_summary(info):
 
 
 class Highlights(QSyntaxHighlighter):
+    # 设置命中原文和占位符的高亮样式。
     def __init__(self, document):
         super().__init__(document)
         self.originals = []
@@ -50,6 +51,7 @@ class Highlights(QSyntaxHighlighter):
 
 
 class Charts(QWidget):
+    # 初始化任务统计图。
     def __init__(self):
         super().__init__()
         self.setMinimumSize(510, 192)
@@ -67,10 +69,12 @@ class Charts(QWidget):
         font.setPixelSize(max(13, min(19, w//70)))
         p.setFont(font)
 
+        # 在统计图中绘制文字。
         def text(x, y, value, color="#c7d4f5"):
             p.setPen(QColor(color))
             p.drawText(int(x), int(y), str(value))
 
+        # 绘制表示统计数量的色条。
         def bar(x, y, width, height, color):
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(color))
@@ -126,6 +130,7 @@ class Charts(QWidget):
 
 
 class Dashboard:
+    # 创建实时图表、阶段选择按钮和任务详情区。
     def __init__(self):
         self.view = QWidget()
         box = QVBoxLayout(self.view)
@@ -150,6 +155,7 @@ class Dashboard:
         stages.addWidget(self.details, 1)
         self.clear()
 
+    # 清空统计和任务详情，恢复实时模式。
     def clear(self):
         self.chart.data = []
         self.chart.update()
@@ -157,15 +163,18 @@ class Dashboard:
         self.load = ""
         self.live()
 
+    # 切回自动跟随最新任务的模式。
     def live(self):
         self.follow = True
         self.record = self.latest
         self.draw()
 
+    # 展示指定历史任务并选中第一个阶段。
     def show_record(self, record):
         self.record = record
         self.select(0)
 
+    # 固定选中的阶段，暂停自动跟随。
     def select(self, i):
         self.follow = False
         self.index = i
@@ -176,13 +185,15 @@ class Dashboard:
         self.chart.data = data["recent"]
         self.chart.update()
         rows = data["jobs"] or data["recent"]
+        # 优先展示运行中的任务，空闲时展示最近完成的任务。
         self.latest = rows[0] if rows else {}
         self.load = f'排队 {data["waiting"]}   检测 {data["busy"].get("detect",0)}   上游 {data["busy"].get("upstream",0)}'
         if self.follow:
             self.record = self.latest
             self.draw()
 
-    # 根据当前任务数据刷新界面展示。
+    # 实时模式跟随任务当前阶段，历史模式展示用户选中的阶段。
+    # 根据保存的详情渲染命中内容、耗时和脱敏结果。
     def draw(self):
         r = self.record
         stage = r.get("stage", "")

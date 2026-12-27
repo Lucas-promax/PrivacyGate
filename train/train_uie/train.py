@@ -20,6 +20,7 @@ def main():
     parser.add_argument("--freeze-encoder-layers", type=int, default=8, help="Freeze the embeddings and this many lower encoder layers; 0 disables freezing")
     parser.add_argument("--eval-only", action="store_true", help="Run validation without updating weights")
     args, extra = parser.parse_known_args()
+    # 分隔符后的参数直接传给上游训练脚本。
     if extra and extra[0] == "--":
         extra = extra[1:]
     elif extra:

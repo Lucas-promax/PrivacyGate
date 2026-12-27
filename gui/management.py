@@ -34,6 +34,7 @@ def active_route(app):
 
 
 class Overview:
+    # 创建网关总览、检测等级选项和本地资源检查区。
     def __init__(self, app):
         self.app = app
         self.view, layout = page("网关总览", "查看本地网关状态，管理当前上游使用的隐私处理策略。")
@@ -128,6 +129,7 @@ class Overview:
         self.recheck.setText("检查中…")
         self.resource_summary.setText("正在检查本地资源…")
 
+        # 执行资源检查并恢复按钮状态。
         def finish():
             try:
                 self.check_resources()
@@ -164,6 +166,7 @@ class Overview:
         route = active_route(self.app)
         self.active.setText(f"当前上游 · {route['alias']}" if route else "未配置上游")
         current = route["level"] if route else 0
+        # 暂时取消互斥，允许在没有激活路由时清空所有选项。
         self.level_group.setExclusive(False)
         for item in self.level_group.buttons():
             item.setChecked(self.level_group.id(item) == current)
@@ -233,10 +236,12 @@ class Overview:
         self.app.warming = True
         self.update()
 
+        # 结束预热状态并刷新总览。
         def done():
             self.app.warming = False
             self.update()
 
+        # 根据检测器配置显示预热结果。
         def result(payload):
             if payload.get("detector_models"):
                 self.app.notice("预热完成。所选模型将在检测时调用。")
@@ -248,6 +253,7 @@ class Overview:
 
 
 class Routes:
+    # 创建上游路由列表及编辑操作。
     def __init__(self, app):
         self.app = app
         self.view, layout = page("上游路由与密钥", "保存多个 OpenAI 兼容上游，为每条路由设置检测策略。")
@@ -312,6 +318,7 @@ class Routes:
 
 
 class Account:
+    # 创建账号资料、隐私策略和接入令牌管理区。
     def __init__(self, app):
         self.app = app
         self.items = []
@@ -481,6 +488,7 @@ class Account:
         path = f"/admin/profiles/{self.app.identity['profile_id']}"
         self.save_gate3.setEnabled(False)
 
+        # 更新已保存的检测模型和失败处理策略。
         def saved(profile):
             self.show_profile(profile)
             self.app.notice("检测模型和策略已保存，下次请求生效。")
@@ -538,10 +546,12 @@ class Account:
         version = self.app.avatar_request
         self.show_avatar()
 
+        # 结束头像上传状态。
         def complete():
             self.avatar_busy = False
             self.show_avatar()
 
+        # 显示新头像或恢复默认头像。
         def saved(payload):
             self.app.show_avatar(payload, version)
             self.app.notice("头像已更新。" if image else "已恢复默认头像。")

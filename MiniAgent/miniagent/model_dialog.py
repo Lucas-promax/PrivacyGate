@@ -13,6 +13,7 @@ from .config import save_settings
 
 
 class ModelDialog(QDialog):
+    # 在配置副本上编辑模型参数，保存时才写入本地文件。
     def __init__(self, parent, settings, current):
         super().__init__(parent)
         self.setWindowTitle("MiniAgent · 模型设置")

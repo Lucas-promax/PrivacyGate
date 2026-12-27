@@ -79,12 +79,14 @@ class Agent:
         graph.add_node("model", self._model)
         graph.add_node("tools", self._tools)
         graph.add_edge(START, "model")
+        # 模型提出工具调用时，先执行工具再把结果交回模型，直到模型直接回复。
         graph.add_conditional_edges("model", lambda s: "tools" if s["messages"][-1].get("tool_calls") else END)
         graph.add_edge("tools", "model")
         self.graph = graph.compile()
 
     def _model(self, state):
         """接收图状态，执行一次模型调用，返回追加消息及累计调用次数。"""
+        # 每轮都按当前工作区生成系统提示，只有对话和工具消息进入会话历史。
         if state["steps"] >= self.max_steps:
             raise ValueError("本轮达到模型调用上限，请缩小任务后重试")
         system = {"role": "system", "content": (
@@ -99,6 +101,7 @@ class Agent:
         request = dict(self.client.config.get("extra_body", {}))
         request.update(model=self.client.config["model"], messages=[system] + state["messages"],
                        tools=SCHEMAS, tool_choice="auto", stream=False)
+        # 请求钩子可以改写副本，避免脱敏操作改变本地会话历史。
         message = self.hooks.model_response(self.client.complete(self.hooks.model_request(copy.deepcopy(request))))
         warnings = {
             "history_l1": "已优先检查用户输入，部分上下文仅执行 L1 规则检测。",
@@ -117,6 +120,7 @@ class Agent:
 
     def _tools(self, state):
         """接收含工具调用的状态，逐个执行并返回追加工具结果后的消息列表。"""
+        # 先按工具定义校验参数，再交给钩子确认是否执行。结果经钩子处理后回传模型。
         results = []
         calls = state["messages"][-1]["tool_calls"]
         if len(calls) > 16:
@@ -140,6 +144,7 @@ class Agent:
                 except (ValueError, OSError, KeyError, TypeError) as exc:
                     output = f"工具失败：{type(exc).__name__}"
             output = self.hooks.tool_result(name, output)
+            # 用调用 ID 关联请求和结果，即使同一轮多次调用同一个工具。
             results.append({"role": "tool", "tool_call_id": call["id"], "content": output})
         return {"messages": state["messages"] + results}
 
@@ -152,6 +157,7 @@ class Agent:
 
 def request_error(response):
     """Only display known gateway codes, never an arbitrary upstream response body."""
+    # 只展示已知网关错误的中文提示，其他错误仅显示 HTTP 状态码。
     try:
         code = response.json()["error"]["code"]
     except (ValueError, TypeError, KeyError, RecursionError):

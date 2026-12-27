@@ -17,6 +17,7 @@ def check_resources(root=ROOT, *, local_models=True, desktop=False):
     root = Path(root)
     warnings = []
 
+    # 检查一组文件是否存在、可读，并按需检查执行权限。
     def check(title, paths, hint, *, executable=False):
         bad = []
         for path in paths:
@@ -27,6 +28,7 @@ def check_resources(root=ROOT, *, local_models=True, desktop=False):
                     reason = "不可执行"
                 else:
                     with path.open("rb") as stream:
+                        # 启动时只检查文件可读且非空，避免把大模型权重读入内存。
                         if stream.read(1):
                             continue
                     reason = "空文件"

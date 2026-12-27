@@ -17,6 +17,7 @@ class ChatCompletionError(RuntimeError):
 
 
 class _NoRedirect(HTTPRedirectHandler):
+    # 禁止重定向，避免隐私文本被转发到其他地址。
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
@@ -109,6 +110,7 @@ def response_text(payload, step):
     if step is not None:
         step["output"] = content
         step["finish_reason"] = finish_reason
+    # 达到长度上限时，即使已有正文也可能缺少后半段隐私线索。
     if finish_reason == "length":
         raise ChatCompletionError("Chat Completions reached the output or context token limit")
     if finish_reason != "stop" or message.get("refusal") or message.get("tool_calls"):

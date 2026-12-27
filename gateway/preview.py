@@ -15,6 +15,7 @@ from .privacy import PrivacyContext, detector_steps
 
 
 class PrivacyPreview:
+    # 按登录会话保存短期预览映射。
     def __init__(self):
         self._contexts = OrderedDict()
         self._lock = Lock()
@@ -25,6 +26,7 @@ class PrivacyPreview:
         while self._contexts and next(iter(self._contexts.values()))[0] <= now:
             self._contexts.popitem(last=False)
 
+    # 加锁清除过期预览。
     def prune(self):
         with self._lock:
             self._prune()
@@ -41,7 +43,8 @@ class PrivacyPreview:
             raise invalid("Preview text must contain 1–8000 characters.")
         return text
 
-    # 利用实际隐私检测流程生成出站脱敏预览。
+    # 用自选策略或已有路由模拟出站请求，复用真实的脱敏流程。
+    # 返回各层命中、改写结果和转发文本，成功时保存短期映射供模拟回填。
     def send(self, gateway, identity, body):
         if not isinstance(body, dict) or "text" not in body:
             raise invalid("Supply test text and a preview policy.")
@@ -71,6 +74,7 @@ class PrivacyPreview:
         context = PrivacyContext(gateway.privacy, route, trace=trace, rewrite_diagnostics=rewrite)
         action = "completed"
         steps = []
+        # 检测器和模型客户端共用本次预览的步骤列表，结束后恢复原上下文。
         detector_token = detector_steps.set(steps)
         model_token = completion_observer.set(steps)
         try:
@@ -89,6 +93,7 @@ class PrivacyPreview:
                   "omitted_findings": trace.omitted_findings, "preview_id": None, "rewrite": rewrite or None,
                   "steps": steps}
         context.rewrite_diagnostics = None
+        # 每次预览都清除上一次的映射，只有成功时才保存新的回填上下文。
         key = identity["id"]
         self.clear(key)
         if sent is not None:

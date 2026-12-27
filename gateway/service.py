@@ -25,6 +25,7 @@ SESSION_ID = re.compile(r"[0-9a-f]{32}")
 
 
 class GatewayService:
+    # 组装网关服务，集中管理检测器、会话映射、人工确认和任务调度。
     def __init__(self, profiles: ProfileStore, privacy: PrivacyEngine, upstream, accounts=None, detectors=None):
         self.profiles = profiles
         self.privacy = privacy
@@ -54,7 +55,8 @@ class GatewayService:
         db.check_session(session_id)
         return self.mappings.summaries(profile, db, session_id, limit, offset)
 
-    # 接收聊天请求及账号、会话信息，返回处理后的回复和实际映射模式。
+    # 校验账号和会话 ID，为本次请求选择检测器并登记任务。
+    # 返回模型回复和实际使用的映射模式，供接口设置响应头。
     def complete(self, body: dict, request_id: str | None = None, *,
                  profile_id: str | None = None, session_id: str | None = None, disconnected=None, notices=None,
                  emit=None, client="Harness", file_edits=False):
@@ -66,7 +68,8 @@ class GatewayService:
             selected = selected_gateway(self, profile)
             return selected._complete(profile, body, request_id, session_id, job, notices, emit, file_edits)
 
-    # 执行隐私检测、上游转发、回复还原及审计记录的完整流程。
+    # 按账号路由检测并脱敏，失败时按策略阻断、等待确认或降低检测等级。
+    # 转发后校验工具参数、还原回复正文，无论成功或失败都记录耗时和命中情况。
     def _complete(self, profile: Profile, body, request_id, session_id, job, notices, emit, file_edits):
         disconnected = job
         history = History(self.accounts, profile.id) if self.accounts else None
@@ -97,12 +100,14 @@ class GatewayService:
             continuous = profile.gate3_failure == "continue" and route.on_sensitive == "redact"
             adaptive = profile.gate3_failure == "adaptive" and route.on_sensitive == "redact" and route.gate2
             limited = False
+            # 自适应模式逐字段分配预算，其余模式先按整段历史评估资源需求。
             if route.gate2 and not adaptive:
                 local = uses_local_detector(route, profile.detector_models)
                 reason = ("history_size" if history_over_budget(body["messages"], local=local) else
                           "memory_pressure" if local and model_pressure() else None)
                 if reason:
                     job.pool.log(job.owner, "detector", reason, job.key, "WARN")
+                    # 阻断策略需要完整检测。资源不足时直接拒绝请求。
                     if route.on_sensitive == "block":
                         raise GatewayError(503, "detector_unavailable", "Detection exceeds the resource budget.")
                     route = replace(route, gate2=False, gate3_policies=(), semantic_refs=())
@@ -119,6 +124,7 @@ class GatewayService:
             mode, mapping = self.mappings.open(profile, db, session_id if route.restore_pii else None)
             diagnostics = {} if manual else None
 
+            # 每次尝试都从同一份会话映射开始，避免沿用失败尝试生成的占位符。
             def prepare(selected):
                 return PrivacyContext(self.privacy, selected, mapping.values() if mapping else None,
                                       mapping.types() if mapping else None, trace=trace,
@@ -167,6 +173,7 @@ class GatewayService:
                                                "Edit the blocked message in your harness and resend.") from None
                     if manual:
                         job.enter("detect")
+                    # 保留 Gate 3 命中数，清空替换记录，从原文重新执行 Gate 1 和 Gate 2。
                     ignored_gate3 = True
                     gate3_hits = context.counts["gate3"]
                     trace.tokens.clear()
@@ -178,6 +185,7 @@ class GatewayService:
                 forwarded = self.chat.request(body, context)
             if limited and not fallback:
                 fallback = "l1"
+            # 发送前保存映射，后续轮次才能识别本次发给模型的占位符。
             if mapping is not None:
                 mapping.save(context.restore_values, context.entity_types)
             if saving in ("masked", "full"):
@@ -204,6 +212,7 @@ class GatewayService:
             if isinstance(usage, dict):
                 job.meta["usage"] = {k: v for k, v in usage.items() if type(v) is int and k in
                                      ("prompt_tokens", "completion_tokens", "total_tokens")}
+            # 从首个片段到回复结束计算生成速率，扣除首个 token。
             if "ttft" in job.meta and job.meta.get("usage", {}).get("completion_tokens"):
                 duration = monotonic() - job.since - job.meta["ttft"]/1000
                 if duration > .001:
@@ -244,6 +253,7 @@ class GatewayService:
                      "entity_type": entity, "restorable": token in context.restore_values}
                     for token, entity in trace.tokens.items()
                 ])
+            # 未生成转发内容时，清除中途的替换记录，避免展示未生效的改动。
             if "forwarded" not in trace.stages:
                 trace.reset_changes()
             self.debug.save(profile.id, request_id, capture, trace, action=action, hits=hits,

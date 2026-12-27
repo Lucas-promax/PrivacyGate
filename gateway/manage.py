@@ -11,6 +11,7 @@ from .errors import GatewayError
 
 
 class Menu:
+    # 保存管理客户端和当前登录状态。
     def __init__(self, client):
         self.client = client
         self.identity = None

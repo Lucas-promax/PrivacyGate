@@ -30,6 +30,7 @@ class Trace:
     change_chars: dict = field(default_factory=dict)
     incomplete: bool = False
 
+    # 记录字段改写前后的文本，超长内容只保留首次变化附近的片段。
     def change(self, before, after, kind, outgoing):
         # Capture only edited fields, before protocol instructions are added.
         if before == after:
@@ -49,6 +50,7 @@ class Trace:
         self.changes.append(dict(before=before, after=after, kind=kind, outgoing=outgoing))
         self.change_chars[outgoing] = (used + len(before) + len(after), count + 1)
 
+    # 清空字段变化记录和截断状态。
     def reset_changes(self):
         self.changes.clear()
         self.incomplete = False
@@ -79,19 +81,23 @@ class Trace:
 
 
 class DebugTraces:
+    # 初始化按账号隔离的临时调试记录。
     def __init__(self):
         self._generation = {}
         self._records = OrderedDict()
         self._lock = Lock()
 
+    # 从最早的记录开始清除过期项。
     def _prune(self, now):
         while self._records and next(iter(self._records.values()))[0] <= now:
             self._records.popitem(last=False)
 
+    # 加锁清理过期调试数据。
     def prune(self):
         with self._lock:
             self._prune(monotonic())
 
+    # 返回抓取设置，兼容旧客户端的清空请求。
     def settings(self, profile, enabled=None):
         with self._lock:
             self._prune(monotonic())
@@ -104,10 +110,12 @@ class DebugTraces:
                         del self._records[key]
             return {"enabled": True, "retention_seconds": CAPTURE_SECONDS, "max_traces": MAX_TRACES}
 
+    # 读取当前账号的抓取版本，供请求结束时核对。
     def begin(self, profile):
         with self._lock:
             return self._generation.get(profile, 0)
 
+    # 保存本次请求的调试详情，按时间和容量淘汰旧记录。
     def save(self, profile, request, generation, trace, *, action, hits, mapping_mode, session_id):
         record = dict(reply=trace.reply, stages=trace.stages, findings=trace.findings,
                       omitted_findings=trace.omitted_findings, action=action, hits=hits,
@@ -116,6 +124,7 @@ class DebugTraces:
         with self._lock:
             now = monotonic()
             self._prune(now)
+            # 清空记录时递增版本，防止清空前开始的请求稍后写回旧数据。
             if self._generation.get(profile, 0) != generation:
                 return
             self._records[profile, request] = (now + CAPTURE_SECONDS, record)
@@ -123,6 +132,7 @@ class DebugTraces:
             while len(self._records) > MAX_TRACES:
                 self._records.popitem(last=False)
 
+    # 读取调试详情，导出时返回完整模型回复。
     def get(self, profile, request, *, export=False):
         with self._lock:
             self._prune(monotonic())

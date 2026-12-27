@@ -25,6 +25,7 @@ def classify(
     if entity_type is None or not min_confidence <= candidate.score <= 1:
         return None
     start, end = candidate.start, candidate.end
+    # 用窗口原文核对模型返回的位置，避免脱敏时替换到相邻字符。
     if not 0 <= start < end <= len(text) or text[start:end] != candidate.text:
         raise ValueError("UIE candidate offsets do not match the input")
     return Finding(entity_type, offset + start, offset + end, candidate.score)

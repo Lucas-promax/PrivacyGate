@@ -19,6 +19,7 @@ def reject_constant(_):
 def unique_object(pairs):
     value = {}
     for key, item in pairs:
+        # 同名字段可能被不同解析器取首值或末值，直接拒绝有歧义的请求。
         if key in value:
             raise ValueError("Duplicate object key")
         value[key] = item
@@ -46,6 +47,7 @@ async def read_json(request: Request, limit: int = MAX_REQUEST_BYTES):
 
 # 注册统一的协议错误响应处理器。
 def install_errors(app: FastAPI):
+    # 将网关异常转换成携带请求 ID 的 JSON 响应。
     @app.exception_handler(GatewayError)
     async def gateway_error(request: Request, error: GatewayError):
         request_id = getattr(request.state, "request_id", None)

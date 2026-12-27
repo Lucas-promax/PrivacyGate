@@ -34,6 +34,7 @@ def show_findings(widget, findings):
 
 
 class Preview:
+    # 创建隐私预览页面，连接出站检测、模拟回填和结果导出操作。
     def __init__(self, app):
         self.app = app
         self.preview_id = None
@@ -229,7 +230,8 @@ class Preview:
         dialog.exec()
         dialog.deleteLater()
 
-    # 提交测试文本进行出站脱敏预览。
+    # 根据当前检测等级和语义规则发起出站预览。
+    # 成功后将脱敏文本填入模拟回复框，用预览编号关联后续回填。
     def send(self):
         text = self.source.toPlainText()
         level = self.level.currentData()
@@ -245,7 +247,9 @@ class Preview:
         self.summary.setText("正在运行隐私检测…")
         generation = self.policy_generation
 
+        # 显示出站脱敏结果、各层命中和语义改写校验状态。
         def result(payload):
+            # 预览期间修改了文本或策略时，旧结果和对应的回填映射都应丢弃。
             if (text, generation) != (self.source.toPlainText(), self.policy_generation):
                 return
             self.preview_id = payload["preview_id"]
@@ -288,6 +292,7 @@ class Preview:
             self.simulated.setPlainText(sent or "")
             self.run_receive.setEnabled(bool(self.preview_id))
 
+        # 恢复检测按钮并清理等待提示。
         def done():
             self.run_send.setEnabled(True)
             if self.summary.text() == "正在运行隐私检测…":
@@ -306,6 +311,7 @@ class Preview:
             return
         self.run_receive.setEnabled(False)
 
+        # 核对预览编号和模拟文本后显示回填结果。
         def result(payload):
             if preview_id == self.preview_id and text == self.simulated.toPlainText():
                 self.returned.setPlainText(payload["returned"])
@@ -315,6 +321,7 @@ class Preview:
 
 
 class ReviewDialog(QDialog):
+    # 展示待确认请求的原文、检测详情和剩余处理时间。
     def __init__(self, app, review):
         popup = app.workbench.agent.popup
         super().__init__(popup if popup.isActiveWindow() else app)
@@ -392,6 +399,7 @@ class ReviewDialog(QDialog):
         self.timer.stop()
         super().done(result)
 
+    # 关闭确认框时通知客户端修改后重新发送。
     def reject(self):
         self.decide("edit")
 
@@ -413,6 +421,7 @@ class DebugPage:
               "returned": "返回 Harness", "mappings": "占位符映射",
               "fallback": "出站降级", "response_fallback": "回复降级"}
 
+    # 创建审计列表、请求跟踪和会话映射查看页。
     def __init__(self, app):
         self.app = app
         self.events = []
@@ -591,10 +600,12 @@ class DebugPage:
             widget.clear()
         show_findings(self.findings, [])
 
+    # 原文抓取过期后清空详情，保留审计列表。
     def expire_trace(self):
         self.clear_trace()
         self.trace_status.setText("该请求的原文抓取已过期，审计记录仍可查看。")
 
+    # 只在审计首页可见且无请求进行时自动刷新。
     def poll_audit(self):
         if (self.app.current_page == "debug" and self.tabs.currentIndex() == 0
                 and self.audit_offset == 0 and not self.audit_pending):
@@ -605,15 +616,18 @@ class DebugPage:
         if not self.app.can_manage:
             return
         self.audit_pending = True
+        # 用请求标记区分连续翻页，防止较早的响应覆盖当前页。
         ticket = self.audit_load = object()
         path = f"/admin/audit?limit={self.page_size + 1}&offset={max(0, offset)}"
 
+        # 刷新审计列表和翻页按钮，按请求 ID 恢复选中行。
         def result(payload):
             if ticket is not self.audit_load:
                 return
             self.audit_offset = max(0, offset)
             events = payload["events"]
             self.audit_newer.setEnabled(self.audit_offset > 0)
+            # 多取一条记录判断是否还有下一页，表格只展示当前页。
             self.audit_older.setEnabled(len(events) > self.page_size)
             if self.events == events[:self.page_size] and self.events:
                 return
@@ -629,6 +643,7 @@ class DebugPage:
             if row is not None:
                 self.audit.selectRow(row)
 
+        # 仅结束当前审计请求的加载状态。
         def settled():
             if ticket is self.audit_load:
                 self.audit_pending = False
@@ -645,7 +660,9 @@ class DebugPage:
         request_id = self.selected_request = self.events[row]["request_id"]
         self.trace_status.setText(f"{request_id} · 正在读取")
 
+        # 展示当前请求的处理步骤、命中详情和文本对照。
         def result(payload):
+            # 详情返回时用户可能已切换请求，先核对选中项。
             if request_id != self.selected_request:
                 return
             if "stages" not in payload:
@@ -676,6 +693,7 @@ class DebugPage:
         self.app.request("GET", profile, callback=self.show_mapping_mode)
         path = f"{profile}/sessions?limit={self.page_size + 1}&offset={max(0, offset)}"
 
+        # 更新会话列表及分页状态。
         def result(payload):
             self.session_offset = max(0, offset)
             sessions = payload["sessions"]
@@ -733,6 +751,7 @@ class DebugPage:
         profile = self.app.identity["profile_id"]
         path = f"/admin/profiles/{profile}/sessions/{session}/mappings?limit={self.page_size + 1}&offset={max(0, offset)}"
 
+        # 显示所选会话的有效占位符及过期时间。
         def result(payload):
             if session != self.selected_session:
                 return

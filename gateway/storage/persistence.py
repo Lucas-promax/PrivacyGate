@@ -72,6 +72,7 @@ def merge_snapshot(db, tables):
 
 
 class Persistence:
+    # 绑定账号配置存储和本地备份加密器。
     def __init__(self, accounts):
         self.store = accounts.profiles
         self.vault = accounts.vault
@@ -130,6 +131,7 @@ class Persistence:
                 if "credential_id" in route or "api_key_env" in route:
                     raise ValueError
                 old = before.routes.get(alias)
+                # 普通导入仅在别名和服务地址都相同时沿用本地密钥。
                 if old and old.base_url == route.get("base_url"):
                     route["credential_id"] = old.credential_id
         source = asdict(before)
@@ -141,7 +143,8 @@ class Persistence:
         avatar = self.store.validate_avatar(data["avatar"])
         return after, avatar, data.get("tables")
 
-    # 校验导入内容并恢复账号配置及允许恢复的数据。
+    # 核对配置版本，验证导入内容后更新账号配置和头像。
+    # 本机备份还可合并私有数据，任一步骤失败时回滚数据库并恢复原文件。
     def restore(self, key, body):
         if (not isinstance(body, dict) or body.keys() != {"config_version", "data"}
                 or type(body["config_version"]) is not int):
@@ -177,6 +180,7 @@ class Persistence:
                             atomic_json(path, content)
                             changed.append(path)
                 except Exception:
+                    # 数据库事务自动回滚，已替换的配置文件按相反顺序恢复。
                     for path in reversed(changed):
                         old = saved / path.name
                         if old.exists():

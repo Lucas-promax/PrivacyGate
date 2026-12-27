@@ -5,6 +5,7 @@ from .widgets import button, card, fill_table, label, page, table
 
 
 class AdminPage:
+    # 创建账号管理表格和操作按钮。
     def __init__(self, app):
         self.app = app
         self.members = []
@@ -40,6 +41,7 @@ class AdminPage:
 
     # 加载管理员页面所需的成员信息。
     def enter(self):
+        # 显示成员状态和接入令牌数量。
         def loaded(data):
             self.members = data["accounts"]
             self.grid.clearSelection()

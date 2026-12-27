@@ -22,6 +22,7 @@ def cn_resident_id(value):
 # 校验电话号码结构。
 def _phone(value, *, international):
     core = re.sub(PHONE_EXTENSION + '$', '', value, flags=re.IGNORECASE)
+    # 排除日期和 IPv4 地址，避免仅凭数字长度误判为电话。
     if re.fullmatch(r'[0-9]{1,4}[.-][0-9]{1,2}[.-][0-9]{1,4}', core):
         return False
     if re.fullmatch(r'(?:[0-9]{1,3}\.){3}[0-9]{1,3}', core):
@@ -54,6 +55,7 @@ def bank_card_pan(value):
         if not 2221 <= int(digits[:4]) <= 2720:
             return False
     total = 0
+    # 从右侧校验位开始，每隔一位将数字翻倍，超过 9 时减 9。
     for index, digit in enumerate(reversed(digits)):
         number = int(digit) * (2 if index % 2 else 1)
         total += number - 9 if number > 9 else number

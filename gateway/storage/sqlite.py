@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS upstream_keys (id TEXT PRIMARY KEY, encrypted_value B
 
 
 class ProfileDB:
+    # 保存当前账号的数据库文件路径。
     def __init__(self, path: Path):
         self.path = path
 
@@ -156,6 +157,7 @@ class ProfileDB:
     def use_session(self, key: str, model: str, route_version: str):
         now = int(time())
         with self.connect() as db:
+            # 在同一条更新语句中校验会话、模型和路由版本，避免分步检查时状态变化。
             changed = db.execute(
                 "UPDATE sessions SET active_at = ? WHERE id = ? AND model = ? AND route_version = ?",
                 (now, key, model, route_version),

@@ -13,6 +13,7 @@ MODES = ("off", "basic", "masked", "full")
 
 
 class History:
+    # 绑定账号数据库和历史详情加密器。
     def __init__(self, accounts, profile):
         self.db = accounts.profiles.db(profile)
         self.vault = accounts.vault
@@ -51,12 +52,14 @@ class History:
     # 根据保存模式写入任务指标和允许保存的推理数据。
     def record(self, job, mode, trace, fallback, archive):
         current = self.options()["mode"]
+        # 请求执行中可能调整保存设置，按开始和结束时较严格的模式记录。
         mode = MODES[min(MODES.index(mode), MODES.index(current))]
         if mode == "off":
             return
         content = {}
         if trace and mode == "full":
             content = {"stages": dict(trace.stages), "findings": trace.findings, "omitted": trace.omitted_findings}
+            # 流式回复中断时，完整历史仍可展示已经发出的正文。
             if job.partial and "returned" not in archive:
                 content["partial"] = "".join(job.partial)
         elif trace and mode == "masked" and not fallback and job.action != "completed_gate3_ignored":

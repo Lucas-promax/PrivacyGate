@@ -20,6 +20,7 @@ class DesktopHooks(Hooks):
         send("tool", [name, arguments])
         if name not in {"read_file", "list_directory", "shell"}:
             send("approve", [name, arguments])
+            # 子进程在此等待桌面端答复，只有明确批准才会继续执行。
             if json.loads(input()) is not True:
                 raise PermissionError("declined")
         return arguments
@@ -57,6 +58,7 @@ class DesktopClient(ChatClient):
             if not line.startswith("data:"):
                 continue
             raw = line[5:].strip()
+            # 收到结束标记和有效结束原因后，才将拼好的工具调用交给 Agent。
             if raw == "[DONE]":
                 if not finish or (calls and finish != "tool_calls"):
                     break
@@ -75,6 +77,7 @@ class DesktopClient(ChatClient):
             for field in ("content", "reasoning_content"):
                 if delta.get(field):
                     message[field] = message.get(field, "") + delta[field]
+                    # 正文实时显示，推理字段只保留在消息中供下一轮使用。
                     if field == "content":
                         send("delta", delta[field])
             for call in delta.get("tool_calls") or []:

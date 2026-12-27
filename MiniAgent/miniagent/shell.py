@@ -53,6 +53,7 @@ def validate(command, workspace):
         if any(arg.startswith("-") and arg not in safe_options for arg in argv[1:]):
             raise ValueError("不支持该命令选项")
     # 只读操作同样拒绝显式越界路径。
+    # 只检查用户原始参数，跳过上面为 Git 加入的固定配置。
     for arg in shlex.split(command)[1:]:
         if arg.startswith("/") or ".." in Path(arg).parts:
             raise ValueError("命令路径必须位于工作区内")

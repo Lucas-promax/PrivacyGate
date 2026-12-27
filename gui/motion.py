@@ -72,6 +72,7 @@ def icon(name, colour, size=22):
 
 
 class SlideStack(QStackedWidget):
+    # 初始化页面切换动画。
     def __init__(self):
         super().__init__()
         self.motion = QPropertyAnimation(self)
@@ -83,6 +84,7 @@ class SlideStack(QStackedWidget):
     # 完成页面切换动画并整理控件状态。
     def finish_motion(self):
         if self.motion.state() == QPropertyAnimation.State.Running:
+            # 窗口缩放或快速切页会打断动画，先把旧页面移到最终位置。
             self.motion.stop()
             self.motion.targetObject().move(self.target_position)
 
@@ -100,12 +102,14 @@ class SlideStack(QStackedWidget):
             self.motion.setEndValue(self.target_position)
             self.motion.start()
 
+    # 窗口大小变化前结束正在进行的切页动画。
     def resizeEvent(self, event):
         self.finish_motion()
         super().resizeEvent(event)
 
 
 class NavButton(QPushButton):
+    # 创建带图标和悬停动画的导航按钮。
     def __init__(self, title, glyph, action):
         super().__init__(title)
         self.glyph = glyph
@@ -122,10 +126,12 @@ class NavButton(QPushButton):
         self.toggled.connect(lambda *_: self.update())
         self.clicked.connect(action)
 
+    # 鼠标进入时启动悬停效果。
     def enterEvent(self, event):
         super().enterEvent(event)
         self.animate_to(1.0)
 
+    # 鼠标离开时恢复默认效果。
     def leaveEvent(self, event):
         super().leaveEvent(event)
         self.animate_to(0.0)
@@ -179,6 +185,7 @@ class NavButton(QPushButton):
 
 
 class AvatarButton(QPushButton):
+    # 初始化头像按钮和绘制状态。
     def __init__(self, size, action):
         super().__init__()
         self.setAccessibleName("我的账号")

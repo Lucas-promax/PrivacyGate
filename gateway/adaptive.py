@@ -21,6 +21,7 @@ MAX_AUX_CHARS = 512
 
 class DetectionCache:
     """Small process-local cache of offsets, never text or session tokens."""
+    # 初始化按最近使用顺序淘汰的检测缓存。
     def __init__(self):
         self.entries = OrderedDict()
         self.lock = Lock()
@@ -46,6 +47,7 @@ class DetectionCache:
 
 class UserNER:
     """Only replay the exact user input. Rewrite rechecks still run live."""
+    # 绑定用户原文和缓存，供本次实体检测复用。
     def __init__(self, backend, text, cached):
         self.backend, self.text, self.cached = backend, text, cached
         self.spans = None
@@ -59,6 +61,7 @@ class UserNER:
 
 
 class Adaptive:
+    # 为单次请求设置检测预算、目标等级和降级统计。
     def __init__(self, gateway, job, route, version, models):
         self.models = models
         self.gateway, self.job, self.route = gateway, job, route
@@ -106,6 +109,7 @@ class Adaptive:
         if replay:
             trial.route = self.entity
 
+        # 按需启动检测器，在字段副本上尝试脱敏。
         def work():
             if self.ready < level and self.gateway.detectors and not replay:
                 self._ensure_uie(trial.route)
@@ -120,13 +124,15 @@ class Adaptive:
         else:
             self.gateway.continuity.run(level, work, max(.01, self.deadline - monotonic()))
             self.ready = max(self.ready, level)
+        # 检测成功后才同时提交字段、映射和统计，超时线程只会改动副本。
         field.owner[field.key] = item.owner[item.key]
         clear = level == 3 and trial.counts["gate3"] == context.counts["gate3"]
         trial.route, trial.engine = context.route, context.engine
         context.__dict__.update(vars(trial))
         return ner.spans if ner else None, clear
 
-    # 优先处理最新用户输入，根据时间和资源预算选择各字段的检测等级。
+    # 从最新用户消息开始，按剩余时间、文本长度和内存逐字段选择检测等级。
+    # 优先复用缓存，模型不可用时逐级降到 Gate 1，结构字段命中仍会阻断。
     def fields(self, fields, context):
         users = [f for f in fields if f.kind == "user"]
         others = [f for f in fields if f.kind != "user"]
@@ -140,8 +146,10 @@ class Adaptive:
             if not text.strip():
                 continue
             user = field.kind == "user"
+            # 最新用户输入优先使用总预算，其余字段共用最多 5 秒的剩余时间。
             if index == 1:
                 self.deadline = min(self.deadline, monotonic() + HISTORY_SECONDS)
+            # 缓存按账号、配置版本和原文摘要区分，规则变更后自动失效。
             key = (*self.scope, sha256(text.encode()).digest()) if user and len(text) <= field_limit else None
             cached = self.gateway.detection_cache.get(key) if key else None
             level = self.ceiling
@@ -206,6 +214,7 @@ class Adaptive:
                     if self.gateway.detectors:
                         self.gateway.detectors.retire(self.job.meta.get("gate", "gate2"))
                     self.ceiling = 1
+                    # 语义检测超时后，已有实体区间仍可用于脱敏。
                     level = 2 if cached and level == 3 else 1
                     continue
                 if reused:

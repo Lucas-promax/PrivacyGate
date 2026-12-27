@@ -43,6 +43,7 @@ def load_entries():
 # 根据场景模板和实体数据构造测试案例。
 def make_cases(entries, seed):
     rng = random.Random(seed)
+    # 对照样本沿用同一词面，在不同语境中分别标注和留空。
     contrast_literals = {
         (lang, group): entity[1]
         for lang, group, entity, _ in CONTRASTS
@@ -51,6 +52,7 @@ def make_cases(entries, seed):
     cases = []
     counters = Counter()
 
+    # 为当前语言生成连续样本编号并登记场景。
     def add(lang, scenario, template_id, template, entities=(), contrast=None, literals=()):
         counters[lang] += 1
         cases.append({
@@ -104,6 +106,7 @@ def make_cases(entries, seed):
 def render_marked(case):
     entries = case["entities"]
 
+    # 将模板槽位替换为带编号标记的实体原文。
     def replace_slot(match):
         index = int(match[1])
         return f"<E{index}>{entries[index]['text']}</E{index}>"
@@ -111,11 +114,13 @@ def render_marked(case):
     return SLOT.sub(replace_slot, case["template"])
 
 
-# 将标记文本转换为带实体字符区间的标准样本。
+# 从带标记的文本中提取实体，去掉标记后计算字符区间。
+# 检查实体是否缺失、重复或被改写，并保留对照样本中的未标注词。
 def to_sample(case, marked, source):
     chunks = []
     outside = []
     labels = []
+    # cursor 跟踪带标签的原文，char_offset 跟踪去掉标签后的字符位置。
     cursor = char_offset = 0
     used = set()
     entries = case["entities"]
@@ -155,6 +160,7 @@ def to_sample(case, marked, source):
     for label in labels:
         if text[label["start"]:label["end"]] != label["text"]:
             raise ValueError(f"Invalid offsets in {case['id']}")
+        # 同一实体在标记外重复出现会造成漏标，拒绝这类样本。
         if any(label["text"] in part for part in outside):
             raise ValueError(f"Entity surface repeated outside its marker in {case['id']}")
     sample = {

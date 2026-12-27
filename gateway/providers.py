@@ -11,6 +11,7 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
 class ChatUpstream:
+    # 保存用于访问上游模型的 HTTP 客户端。
     def __init__(self, client: httpx.Client):
         self.client = client
 
@@ -48,6 +49,7 @@ class ChatUpstream:
                         raise upstream_error()
             try:
                 parsed = json.loads(data)
+                # 提前验证回复能按严格 JSON 和 UTF-8 返回给客户端。
                 json.dumps(parsed, allow_nan=False, ensure_ascii=False).encode("utf-8")
             except (ValueError, RecursionError):
                 if observe:

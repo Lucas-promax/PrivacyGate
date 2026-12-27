@@ -16,6 +16,7 @@ class PinyinInput(QObject):
     mode_changed = Signal()
     unavailable = Signal()
 
+    # 初始化输入法模式、组合文本和候选面板状态。
     def __init__(self, app):
         super().__init__(app)
         self.app = app
@@ -53,7 +54,8 @@ class PinyinInput(QObject):
             self.cancel()
         self.shift_only = False
 
-    # 拦截输入事件并处理拼音组合及候选选择。
+    # 只处理可编辑的普通文本输入框，跳过密码框和斜杠命令。
+    # 根据按键更新拼音、切换候选或提交选词，未处理的事件交回 Qt。
     def eventFilter(self, watched, event):
         if self.sending_event or not self.local:
             return False
@@ -148,7 +150,8 @@ class PinyinInput(QObject):
             self.commit(self.pending)
         return False
 
-    # 根据当前拼音获取候选词。
+    # 优先使用系统 libpinyin，缺少词库时用 Pinyin2Hanzi 分词和排序。
+    # 记录候选消耗的拼音长度，支持只选取开头几个音节。
     def candidates(self, pinyin):
         if self.try_smart:
             self.try_smart = False
@@ -171,6 +174,7 @@ class PinyinInput(QObject):
             self.params = DefaultDagParams()
         from Pinyin2Hanzi import dag
 
+        # 枚举当前拼音可用的音节切分方式。
         @lru_cache(maxsize=None)
         def split(letters):
             if not letters:
@@ -214,15 +218,18 @@ class PinyinInput(QObject):
             for result in dag(self.params, part, path_num=3, log=True):
                 word = "".join(result.path)
                 if word not in options:
+                    # 短词只消耗前几个音节，记录它在原始拼音中的结束位置。
                     options[word] = end
                     shorter.append(word)
         self.consumed = options
         return ranked[:4] + shorter[:4] + ranked[4:] + shorter[4:]
 
+    # 计算选中词对应的拼音长度。
     def consumed_length(self, word):
         end = self.smart.choose(word) if self.smart else self.consumed[word]
         return end if 0 < end <= len(self.pending) else len(self.pending)
 
+    # 提交选中词并记住偏好，剩余拼音继续参与下一次选词。
     def choose(self, word):
         end = self.consumed_length(word)
         if len(self.preferred) >= 256:
@@ -231,6 +238,7 @@ class PinyinInput(QObject):
         remaining = self.pending[end:].lstrip("'")
         target = self.target
         self.commit(word)
+        # 选词后若焦点仍在原输入框，继续为剩余拼音生成候选。
         if remaining and self.app.focusWidget() is target:
             self.target = target
             self.pending = remaining
@@ -257,6 +265,7 @@ class PinyinInput(QObject):
 
     # 向目标输入控件发送输入法事件。
     def send_event(self, event):
+        # 标记输入法自身发出的事件，避免事件过滤器重复处理。
         self.sending_event = True
         try:
             QApplication.sendEvent(self.target, event)

@@ -20,6 +20,7 @@ def headroom(proc=Path("/proc"), cgroup=Path("/sys/fs/cgroup")):
                 current = cgroup / line[3:].lstrip("/")
     except OSError:
         pass
+    # 逐层检查父级内存限制，取当前进程实际能用的最小额度。
     while True:
         try:
             limit = int((current / "memory.max").read_text())
@@ -41,11 +42,13 @@ MAX_MODEL_CHARS = 8192
 MAX_MODEL_FIELDS = 48
 
 
+# 判断预留系统内存后是否还有足够空间运行模型。
 def model_pressure():
     available = headroom()
     return available is not None and available < 512 * MIB
 
 
+# 判断当前路由是否需要启动本地检测模型。
 def uses_local_detector(route, models):
     return (route.gate2 and "gate2" not in models) or (route.gate3_enabled and "gate3" not in models)
 
@@ -55,9 +58,11 @@ def history_over_budget(messages, *, local=True):
     remaining = MAX_MODEL_CHARS
     fields = MAX_MODEL_FIELDS
 
+    # 递归统计消息中的文本字段，遇到超限项立即停止。
     def exceeds(value):
         nonlocal remaining, fields
         if isinstance(value, str):
+            # 累计整段历史的字符数和字段数，本地模型还要检查单个字段长度。
             remaining -= len(value)
             fields -= 1
             return (local and len(value) > MAX_FIELD_CHARS) or remaining < 0 or fields < 0

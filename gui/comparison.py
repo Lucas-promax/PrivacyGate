@@ -27,7 +27,9 @@ def text_pairs(before, after):
         yield str(before), str(after)
 
 
+# 按句子对齐前后文本，只返回发生变化的句子对。
 def sentence_pairs(before, after):
+    # 按标点和换行拆分非空句子。
     def sentences(text):
         return [s.strip() for s in BOUNDARY.split(text) if s.strip()]
 
@@ -40,6 +42,7 @@ def sentence_pairs(before, after):
                     yield a, b
 
 
+# 先解码工具 JSON，再逐个字段比较变化。
 def changed_sentences(change):
     before, after = change["before"], change["after"]
     if change["kind"] in ("tool_arguments", "tool_output"):
@@ -51,12 +54,15 @@ def changed_sentences(change):
         yield from sentence_pairs(a, b)
 
 
+# 对比原文和改写结果，返回带颜色标记的两段 HTML。
 def highlight(a, b):
     left, right = [], []
     if max(len(a), len(b)) <= 600:
+        # 把完整占位符视为一个单元，避免只高亮其中几位字符。
         old_units, new_units = TOKEN_OR_CHAR.findall(a), TOKEN_OR_CHAR.findall(b)
         edits = SequenceMatcher(None, old_units, new_units, autojunk=False).get_opcodes()
     else:
+        # 长句整体标记，避免逐字比较拖慢界面。
         old_units, new_units = [a], [b]
         edits = [("replace", 0, 1, 0, 1)]
     for op, i, j, k, end in edits:
@@ -71,12 +77,14 @@ def highlight(a, b):
 
 
 class Comparison(QTextBrowser):
+    # 创建只读的文本对照区。
     def __init__(self):
         super().__init__()
         self.setOpenLinks(False)
         self.setMinimumHeight(176)
         self.setPlaceholderText("选择请求后，仅显示发生变化的句子。")
 
+    # 按出站脱敏和回复回填分别展示变化，限制每组展示条数。
     def show_trace(self, payload):
         sections = []
         truncated = payload.get("incomplete", False)

@@ -13,6 +13,7 @@ from .errors import GatewayError
 from .privacy import TOKEN, Span
 
 class DemoClient:
+    # 从当前账号的路由中选择指定演示模型。
     def __init__(self, gateway, profile, model):
         self.upstream = gateway.upstream
         self.accounts = gateway.accounts
@@ -49,6 +50,7 @@ EXTRACT = (
 
 
 class DemoNER:
+    # 保存用于抽取实体的对话客户端。
     def __init__(self, client):
         self.client = client
 
@@ -66,12 +68,14 @@ class DemoNER:
             value = entry.get("value")
             if not isinstance(value, str) or not value.strip() or value not in text:
                 raise ValueError("Entity absent from input")
+            # 模型只返回实体值，按字面量查找原文中每次出现的位置。
             for match in re.finditer(re.escape(value), text):
                 spans.add(Span(match.start(), match.end(), True, PROMPT_TYPES[entry["type"]]))
         return sorted(spans, key=lambda s: (s.start, s.end, s.entity_type))
 
 
 class SelectedRuntime:
+    # 记录已由外部模型接管的检测层。
     def __init__(self, runtime, models):
         self.runtime, self.models = runtime, models
 
@@ -85,21 +89,25 @@ class SelectedRuntime:
         if "gate3" not in self.models:
             self.runtime.ensure_gate3(route)
 
+    # 准备仍需本地运行的检测器。
     def ensure(self, route):
         self.ensure_gate2(route)
         self.ensure_gate3(route)
 
+    # 仅停止由本地运行时管理的模型。
     def retire(self, level):
         if level not in self.models:
             return self.runtime.retire(level)
         return False
 
 
+# 按账号配置替换本次请求使用的检测模型。
 def selected_gateway(gateway, profile):
     """Copy only the request's bindings. Other accounts keep their detectors."""
     models = profile.detector_models
     if not models:
         return gateway
+    # 只复制需要替换检测器的对象，其他账号继续使用原有配置。
     selected = copy(gateway)
     selected.privacy = copy(gateway.privacy)
     if "gate2" in models:

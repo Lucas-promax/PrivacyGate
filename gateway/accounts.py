@@ -28,10 +28,12 @@ CREATE INDEX IF NOT EXISTS tokens_by_account ON tokens(username, scope);
 """
 
 
+# 构造身份验证失败的错误。
 def unauthorized():
     return GatewayError(401, "invalid_api_key", "A valid PrivacyGate token is required.")
 
 
+# 构造权限不足的错误。
 def forbidden():
     return GatewayError(403, "forbidden", "This account cannot access that resource.")
 
@@ -55,6 +57,7 @@ def credentials(body, *, registering=False):
 
 
 class Accounts:
+    # 初始化账号存储和本地凭据管理。
     def __init__(self, profiles):
         self.profiles = profiles
         self.path = profiles.root / "accounts.sqlite3"
@@ -180,6 +183,7 @@ class Accounts:
             db.execute("BEGIN IMMEDIATE")
             active = db.execute("SELECT password_hash FROM accounts WHERE username=? AND disabled=0 AND initial_password=0",
                                 (username,)).fetchone()
+            # 验证密码后账号状态可能已变，签发令牌前在事务内再次核对。
             if not active or (verified_hash is not None and active["password_hash"] != verified_hash):
                 raise unauthorized()
             if expiry is not None:
@@ -277,6 +281,7 @@ class Accounts:
             raise invalid("Invalid upstream API key.")
         key = uuid4().hex
         nonce = os.urandom(12)
+        # 将密钥绑定到账号、凭据编号和服务地址，避免换地址后误用旧密钥。
         associated = f"{profile_id}\n{key}\n{endpoint}".encode()
         encrypted = self.vault.encrypt(nonce, value.encode(), associated)
         self.profiles.db(profile_id).put_upstream_key(key, nonce + encrypted)

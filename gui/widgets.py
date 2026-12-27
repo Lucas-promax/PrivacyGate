@@ -102,6 +102,7 @@ def page(title, subtitle):
 
 
 class PageViewport(QScrollArea):
+    # 将页面内容放入可滚动的居中容器。
     def __init__(self, content):
         super().__init__()
         self.content = content
@@ -148,6 +149,7 @@ def editor(placeholder="", *, readonly=False, height=110):
 
 
 class TableHeader(QHeaderView):
+    # 创建水平表头。
     def __init__(self, parent):
         super().__init__(Qt.Orientation.Horizontal, parent)
 

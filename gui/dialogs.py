@@ -22,6 +22,7 @@ def edit(placeholder="", text="", *, secret=False):
 
 
 class AuthDialog(QDialog):
+    # 创建登录、注册和首次修改密码表单。
     def __init__(self, parent):
         super().__init__(parent)
         self.app = parent
@@ -102,6 +103,7 @@ class AuthDialog(QDialog):
         else:
             self.app.authenticate(username, self.initial, False, self.finished_auth, new_password=password)
 
+    # 认证请求完成后才允许取消。
     def reject(self):
         if self.controls.isEnabled():
             super().reject()
@@ -133,6 +135,7 @@ class AuthDialog(QDialog):
 
 
 class PasswordDialog(QDialog):
+    # 创建密码修改表单。
     def __init__(self, app):
         super().__init__(app)
         self.app = app
@@ -167,12 +170,14 @@ class PasswordDialog(QDialog):
                          callback=lambda _: self.accept(), on_error=self.error.setText,
                          settled=lambda: self.save.setEnabled(True))
 
+    # 密码保存完成后才允许关闭。
     def reject(self):
         if self.save.isEnabled():
             super().reject()
 
 
 class RouteDialog(QDialog):
+    # 创建上游路由表单，按已有配置初始化检测策略和密钥操作。
     def __init__(self, parent, route=None):
         super().__init__(parent)
         self.app = parent
@@ -269,6 +274,7 @@ class RouteDialog(QDialog):
             self.update_level()
         dialog.deleteLater()
 
+    # 路由保存完成后才允许关闭。
     def reject(self):
         if self.controls.isEnabled():
             super().reject()
@@ -290,6 +296,7 @@ class RouteDialog(QDialog):
             elif not self.route.get("policies"):
                 self.error.setText("等级 3 需要从语义规则库选择规则或组。")
                 return
+        # 省略密钥字段表示沿用旧值，空字符串表示清除。
         action = self.key_action.currentData()
         if action == "replace":
             if not self.key.text().strip():
@@ -301,6 +308,7 @@ class RouteDialog(QDialog):
         self.error.clear()
         self.controls.setEnabled(False)
 
+        # 保存成功后清除密钥输入并关闭表单。
         def saved(_):
             self.key.clear()
             self.accept()
@@ -312,6 +320,7 @@ class RouteDialog(QDialog):
 class PolicyDialog(QDialog):
     """Edit privacy settings without resubmitting upstream connection details."""
 
+    # 创建检测等级和语义策略设置表单。
     def __init__(self, parent, route, level):
         super().__init__(parent)
         self.app = parent
@@ -358,6 +367,7 @@ class PolicyDialog(QDialog):
         self.controls.rejected.connect(self.reject)
         outer.addWidget(self.controls)
 
+    # 策略保存完成后才允许关闭。
     def reject(self):
         if self.controls.isEnabled():
             super().reject()

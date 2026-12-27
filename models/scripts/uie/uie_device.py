@@ -22,6 +22,7 @@ def select_device(requested):
             paddle.nn.functional.conv2d(image, kernel).numpy()
         return "gpu:0"
     except (RuntimeError, OSError, ValueError) as exc:
+        # 只有自动选择设备时才回退到 CPU，显式指定 GPU 时保留错误。
         if requested != "auto":
             raise
         print(f"GPU startup check failed; using CPU: {exc}", file=sys.stderr)

@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QListView, QWidget
 class ChoiceBox(QComboBox):
     """Avoid native popup windows and their separate WSL compositor surfaces."""
 
+    # 在窗口内创建与下拉框共用数据的选项列表。
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setCursor(Qt.PointingHandCursor)
@@ -37,6 +38,7 @@ class ChoiceBox(QComboBox):
         self.setCurrentIndex(row)
         self.activated.emit(row)
 
+    # 左键点击时切换下拉列表的显示状态。
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             if self._open:
@@ -45,9 +47,11 @@ class ChoiceBox(QComboBox):
                 self.showPopup()
         event.accept()
 
+    # 消费鼠标释放事件，避免重复触发下拉操作。
     def mouseReleaseEvent(self, event):
         event.accept()
 
+    # 忽略滚轮选项切换，让外层页面滚动。
     def wheelEvent(self, event):
         event.ignore()
 

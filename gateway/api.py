@@ -73,11 +73,13 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             app.state.preview = PrivacyPreview()
             app.state.persistence = Persistence(accounts) if accounts else None
 
+            # 按账号设置清理过期历史。
             def expire_history():
                 if accounts:
                     for profile in profiles.list():
                         History(accounts, profile.id).prune()
 
+            # 定期清理调试记录、预览映射和推理历史。
             async def expire_debug_data():
                 ticks = 0
                 while True:
@@ -102,6 +104,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
         route = request.scope["route"].path
         if not authenticated or route in {"/health", "/auth/login", "/auth/register"}:
             return
+        # 模型调用和管理接口使用不同权限的令牌，按匹配到的路由模板区分。
         scope = "harness" if route.startswith(("/v1/", "/profiles/{profile_id}/v1/")) else "management"
         accounts = request.app.state.gateway.accounts
         identity = await run_in_threadpool(accounts.check, request.headers.get("authorization", ""), scope)
@@ -178,6 +181,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             return await stream_response(request, lambda emit: gateway.complete(
                 body, request.state.request_id, emit=emit, **options), disconnected, notices)
 
+        # 普通请求在工作线程中执行，异步监听断开事件以便中止等待。
         async def watch_connection():
             while (await request.receive())["type"] != "http.disconnect":
                 pass
@@ -463,6 +467,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
                 raise invalid("Unknown preview direction.")
             body = await read_json(request, 65536)
 
+            # 在检测队列中执行预览并记录命中情况。
             def run_preview():
                 gateway = request.app.state.gateway
                 with gateway.runtime.job(owner(request), uuid4().hex, "Preview") as job:
@@ -531,6 +536,7 @@ def create_app(settings: Settings | None = None, *, data_dir: Path | None = None
             route = profile.route(alias)
             gateway = selected_gateway(gateway, profile)
             if gateway.detectors is not None:
+                # 占用检测名额预热当前路由需要的模型。
                 def ensure():
                     with gateway.runtime.job(owner(request), uuid4().hex, "Warmup"):
                         gateway.detectors.ensure(route)

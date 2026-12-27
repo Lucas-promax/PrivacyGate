@@ -10,12 +10,14 @@ from .semantic import rule_ids
 
 
 class ManagedRoutes:
+    # 绑定账号存储并初始化路由更新锁。
     def __init__(self, accounts):
         self.accounts = accounts
         self.profiles = accounts.profiles
         self._lock = Lock()
 
-    # 验证并保存指定账号的上游路由配置。
+    # 合并已有路由和表单修改，校验检测等级、规则引用和上游地址。
+    # 新密钥先写入账号存储，配置更新失败时删除新密钥，成功后清理旧密钥。
     def update(self, profile_id, alias, body):
         allowed = {"base_url", "model", "api_key", "level", "mode", "policies", "semantic_refs",
                    "timeout", "tool_calls"}
@@ -53,6 +55,7 @@ class ManagedRoutes:
                 candidate = Route(**current)
             except (KeyError, TypeError, AttributeError, ValueError, OverflowError):
                 raise invalid("The upstream URL, model, or route options are invalid.") from None
+            # 更换上游地址时，必须明确提供新密钥或传空字符串清除旧密钥。
             if changed_endpoint and old.credential_id and "api_key" not in body:
                 raise invalid("When changing the upstream URL, supply its key or explicitly clear it.")
             key = None
@@ -71,6 +74,7 @@ class ManagedRoutes:
                 if key:
                     db.delete_upstream_key(key)
                 raise
+            # 配置保存成功后再删除旧密钥，确保保存失败时原路由仍可用。
             if old and old.credential_id and old.credential_id != updated.routes[alias].credential_id:
                 db.delete_upstream_key(old.credential_id)
             return self.summary(alias, updated.route(alias))

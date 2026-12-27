@@ -42,6 +42,7 @@ def write_data(path, data):
             output.flush()
             os.fsync(output.fileno())
             output.close()
+            # 临时文件完整写入后再替换目标，避免保存失败时留下半份数据。
             temp.replace(path)
         finally:
             temp.unlink(missing_ok=True)
@@ -79,6 +80,7 @@ def import_account(app):
         app.notice(f"读取失败，请检查文件和权限。{error}", error=True)
         return
 
+    # 导入后使旧请求失效，重新加载账号配置及依赖它的页面。
     def restored(result):
         app.preview.clear_text()
         app.debug_page.clear()
@@ -90,6 +92,7 @@ def import_account(app):
         app.account.refresh()
         app.notice(f"已导入 {result['routes']} 条路由和 {result['rules']} 条语义规则。请核对路由和密钥。")
 
+    # 展示导入范围和上游变更，确认后携带当前配置版本提交。
     def confirm(profile):
         backup = data["format"] == "privacygate-backup-v1"
         effect = ("将恢复本机备份中的密钥，并合并审计、会话和持久映射。" if backup else

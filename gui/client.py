@@ -16,6 +16,7 @@ READY = frozenset({"local", "attached"})
 class DesktopGateway(QObject):
     state_changed = Signal(str)
 
+    # 设置本机网关地址、进程控制和健康检查定时器。
     def __init__(self, args, parent=None):
         super().__init__(parent)
         self.args = args
@@ -71,6 +72,7 @@ class DesktopGateway(QObject):
         data = b"" if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         reply = self.http.sendCustomRequest(request, method.encode("ascii"), data)
 
+        # 解析响应状态、服务标识和 JSON 数据，释放网络对象后调用回调。
         def finished():
             status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute) or 0
             service = any(bytes(name).lower() == b"x-privacygate-service" and bytes(value) == b"1"
@@ -91,14 +93,17 @@ class DesktopGateway(QObject):
         self.probing = True
         self.request("GET", "/health", self.health, timeout=900)
 
-    # 处理网关健康检查结果。
+    # 根据健康检查区分本地子进程、外部网关和端口占用。
+    # 仅在允许自动启动且端口无响应时拉起网关。
     def health(self, status, payload, service):
         self.probing = False
         if self.state == "stopping":
             return
+        # 同时核对专用响应头和响应体，避免把同端口的其他服务识别为网关。
         if status == 200 and service and payload == {"status": "ok"}:
             self.auto_start = False
             self.set_state("local" if self.owns_process else "attached")
+        # 启动宽限期内继续探测，给子进程留出初始化时间。
         elif self.state == "starting" and self.owns_process and monotonic() < self.deadline:
             return
         elif status:

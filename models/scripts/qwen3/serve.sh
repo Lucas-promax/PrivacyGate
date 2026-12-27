@@ -31,6 +31,7 @@ if [[ -d /usr/lib/wsl/lib ]]; then
     export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
+# 默认仅开放推理接口，显式设置 GATE3_WEBUI=1 才启用网页界面。
 webui=--no-webui
 if [[ "${GATE3_WEBUI:-0}" == 1 ]]; then
     webui=--webui

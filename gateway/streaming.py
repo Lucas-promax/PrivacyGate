@@ -25,6 +25,7 @@ def events(response, limit, job):
             raise upstream_error()
         buffer.extend(chunk)
         lines = buffer.split(b"\n")
+        # 网络分块可能截断一行 JSON，保留尾部等下一块补齐。
         buffer = lines.pop()
         for line in lines:
             if not line.startswith(b"data:"):
@@ -40,6 +41,7 @@ def events(response, limit, job):
 
 
 class Stream:
+    # 初始化流式回复的公共字段和待拼接的正文尾部。
     def __init__(self, emit, job, alias, context, include_usage=False):
         self.include_usage = include_usage
         self.emit, self.job, self.context = emit, job, context
@@ -58,6 +60,7 @@ class Stream:
     # 接收上游数据片段并维护流式回复状态。
     def feed(self, content):
         raw = self.tail + content
+        # 占位符可能跨多个片段，暂存疑似前缀，只还原并发送已完整的文本。
         pending = PENDING.search(raw)
         self.tail = raw[pending.start():] if pending else ""
         safe = raw[:pending.start()] if pending else raw
@@ -70,7 +73,8 @@ class Stream:
                 self.job.meta["cps"] = round(self.job.meta["characters"]/duration, 1)
             self.send({"content": value})
 
-    # 收集已接收片段，构造完整回复数据。
+    # 逐条解析上游 SSE 事件，实时发送可还原的正文。
+    # 工具调用和其他字段先累积，收到结束原因后组装成完整回复供统一校验。
     def collect(self, response, limit):
         message = {"role": "assistant", "content": ""}
         calls = {}
@@ -99,6 +103,7 @@ class Stream:
                     index = call["index"]
                     if type(index) is not int or not 0 <= index < 128 or call.get("type", "function") != "function":
                         raise upstream_error()
+                    # 多个工具调用的参数可能交错到达，按索引拼接后统一校验。
                     item = calls.setdefault(index, dict(id="", type="function", function=dict(name="", arguments="")))
                     item["id"] += call.get("id") or ""
                     for field in ("name", "arguments"):
@@ -121,6 +126,7 @@ class Stream:
             delta["tool_calls"] = [dict(c, index=i) for i, c in enumerate(message["tool_calls"])]
         sent = "".join(self.job.partial)
         text = message.get("content") or ""
+        # 已发送的正文无法撤回，最终校验结果必须以它开头。
         if not text.startswith(sent):
             raise upstream_error()
         if text[len(sent):]:
@@ -138,6 +144,7 @@ async def stream_response(request, run, stop, notices):
     loop = asyncio.get_running_loop()
     queue = asyncio.Queue(maxsize=32)
 
+    # 将工作线程生成的事件放入异步队列，队列满时等待客户端消费。
     def emit(value):
         if stop.is_set() or loop.is_closed():
             raise GatewayError(408, "cancelled", "Client disconnected.")
@@ -150,6 +157,7 @@ async def stream_response(request, run, stop, notices):
                     future.cancel()
                     raise GatewayError(408, "cancelled", "Client disconnected.")
 
+    # 执行网关请求，结束时向队列写入错误或结束标记。
     def produce():
         try:
             run(emit)
@@ -171,9 +179,11 @@ async def stream_response(request, run, stop, notices):
             if await request.is_disconnected():
                 stop.set()
                 raise GatewayError(408, "cancelled", "Client disconnected.")
+    # 首个事件前仍能返回 HTTP 错误，开始推流后只能通过 SSE 报错。
     if isinstance(first, GatewayError):
         raise first
 
+    # 按 SSE 格式输出队列中的事件，连接关闭时通知后台任务停止。
     async def output():
         try:
             value = first

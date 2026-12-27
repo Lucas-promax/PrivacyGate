@@ -26,6 +26,7 @@ HELP = "\n".join(f"{name + (' ' + args if args else ''):<18} {description}" for 
 
 class CommandCompleter(Completer):
     """根据整个 /命令前缀持续过滤候选，不处理普通对话及命令参数。"""
+    # 按输入前缀补全斜杠命令。
     def get_completions(self, document, complete_event):
         prefix = document.text_before_cursor
         if not prefix.startswith("/") or any(c.isspace() for c in prefix):
@@ -79,6 +80,7 @@ def run():
     terminal = PromptSession(completer=CommandCompleter(), complete_while_typing=True)
     print("MiniAgent · " + session["workspace"])
     print(HELP)
+    # 本地命令在终端处理，普通输入交给 Agent，成功后保存完整对话。
     while True:
         try:
             text = terminal.prompt(f"[{session['id']} | {session['model']}] > ").strip()
@@ -99,6 +101,7 @@ def run():
                 Workspace(candidate["workspace"])
                 if candidate["model"] not in settings["models"]:
                     raise ValueError("该会话模型已从配置移除")
+                # 新会话的工作区和模型都可用后再切换，失败时保留当前会话。
                 session = candidate
                 print("工作区：" + session["workspace"])
                 for message in session["messages"]:

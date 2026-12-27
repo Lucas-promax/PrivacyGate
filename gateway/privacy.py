@@ -42,6 +42,8 @@ _LEAVE = re.compile(
 )
 
 
+# 仅在指定求职隐私策略下保留联系方式和请假请求。
+# 原文、改写稿和保留片段的占位符必须完全一致。
 def _retain_leave_request(text: str, revised: str, policies: tuple[str, ...]) -> str:
     if len(policies) != 1 or not _JOB_POLICY.fullmatch("".join(policies[0].split())):
         return revised
@@ -73,6 +75,7 @@ def merge_spans(spans: list[Span], text_length: int) -> list[Span]:
         if not (type(span.start) is type(span.end) is int and 0 <= span.start < span.end <= text_length):
             raise ValueError("Invalid detector span")
         if merged and span.start < merged[-1].end:
+            # 重叠区间只要有一处禁止还原，合并后的整段都禁止还原。
             previous = merged.pop()
             entity_type = span.entity_type if previous.restorable and not span.restorable else previous.entity_type
             span = Span(previous.start, max(previous.end, span.end), previous.restorable and span.restorable,
@@ -89,6 +92,7 @@ def privacy_error(code: str = "detector_unavailable") -> GatewayError:
 
 
 class RemoteNER:
+    # 保存本地实体检测服务的连接配置。
     def __init__(self, client: httpx.Client, settings: Gate2Settings):
         self.client = client
         self.settings = settings
@@ -109,6 +113,7 @@ class RemoteNER:
 
 
 class PrivacyEngine:
+    # 组合规则检测、实体识别和语义改写三个阶段。
     def __init__(self, rules, ner, redactor):
         self.rules = rules
         self.ner = ner
@@ -127,7 +132,8 @@ class PrivacyEngine:
         )
         return cls(RuleDetector(), RemoteNER(client, gate2), redactor)
 
-    # 对文本运行规则和可选实体检测，统计命中并返回合并区间。
+    # 在原文上执行 Gate 1 规则检测，按路由决定是否追加 Gate 2 实体检测。
+    # 结构字段只走规则检测。返回按位置排序、互不重叠的字符区间。
     def spans(self, text: str, route: Route, counts: Counter, *, structural: bool = False,
               report=None, phase="detect") -> list[Span]:
         if not text.strip():
@@ -152,6 +158,7 @@ class PrivacyEngine:
             if report:
                 report("gate1", spans)
             if route.gate2 and not structural:
+                # 用等长空格遮住占位符，UIE 返回的字符位置仍可直接用于原文。
                 ner_text = TOKEN.sub(lambda match: " " * len(match[0]), text)
                 if steps is not None:
                     step = {"stage": "gate2", "phase": phase, "input": ner_text}
@@ -193,7 +200,8 @@ class PrivacyEngine:
             raise privacy_error("invalid_analysis")
         return None if findings.strip().casefold() == "- none" else findings
 
-    # 根据分析结果执行语义改写，并验证改写结果。
+    # 让语义模型按隐私线索改写已脱敏的文本。
+    # 空稿、原文照抄、占位符变化或复查仍有命中时，均判定改写失败。
     def redact(self, text: str, findings: str, route: Route, *, diagnostics=None) -> str:
         if diagnostics is not None:
             diagnostics.update(candidate=None, result="model_error", hits={})
@@ -212,12 +220,14 @@ class PrivacyEngine:
             result = "empty"
         elif revised == text:
             result = "unchanged"
+        # 允许调整语序，但每个占位符及其出现次数必须保持一致。
         elif Counter(PLACEHOLDER_MARKER.findall(text)) != Counter(PLACEHOLDER_MARKER.findall(revised)):
             result = "placeholders_changed"
         else:
             counts = Counter()
             if diagnostics is not None:
                 diagnostics["result"] = "recheck_error"
+            # 改写可能引入新的敏感信息，发送前再检查一次。
             remaining = self.spans(revised, route, counts, phase="recheck")
             result = "sensitive_content" if remaining else "passed"
             if diagnostics is not None:
@@ -230,10 +240,13 @@ class PrivacyEngine:
 
 
 class PrivacyContext:
+    # 为一轮请求建立独立的检测统计和双向映射。
+    # tokens 用于脱敏，restore_values 只保存允许回填的原值。
     def __init__(self, engine: PrivacyEngine, route: Route,
                  restore_values: dict[str, str] | None = None, entity_types: dict[str, str] | None = None,
                  *, trace=None, rewrite_diagnostics=None, file_edits=False):
         self.file_edits = file_edits and route.restore_pii
+        # 文件编辑只允许还原本次发给模型的占位符，即使会话里还有更早的映射。
         self.issued = set()
         self.engine = engine
         self.route = route
@@ -252,6 +265,7 @@ class PrivacyContext:
         if value not in self.tokens:
             self.tokens[value] = f"[PG_{self.prefix}_{len(self.tokens) + 1}]"
         token = self.tokens[value]
+        # 同一值一旦命中不可还原的规则，后续即使识别为个人信息也禁止还原。
         if not restorable:
             self.nonrestorable.add(token)
             self.restore_values.pop(token, None)
@@ -265,6 +279,7 @@ class PrivacyContext:
 
     # 按敏感区间替换原文，返回脱敏后的字符串。
     def _mask(self, text: str, spans: list[Span], *, outgoing: bool) -> str:
+        # 按原文坐标依次拼接，前一次替换的长度变化不会影响后续区间。
         parts = []
         cursor = 0
         for span in spans:
@@ -332,6 +347,7 @@ class PrivacyContext:
 
     # 对语义分析结果中的已知敏感值进行替换。
     def _mask_findings(self, findings: str):
+        # 先替换长值，避免短值是长值的一部分时留下敏感片段。
         for original in sorted(self.tokens, key=len, reverse=True):
             findings = findings.replace(original, self.tokens[original])
         spans = self.engine.spans(findings, self.route, Counter(), structural=True, phase="mask_findings")
@@ -351,7 +367,8 @@ class PrivacyContext:
                     spans.append(Span(start, end, token in self.restore_values, self.entity_types.get(token, "pii")))
         return spans
 
-    # 检查工具名称及 JSON 参数，返回可以安全传递的参数字符串。
+    # 校验工具参数，默认只允许原样传递安全的 JSON。
+    # 启用文件编辑后，写入内容和替换文本可回填本轮占位符，路径仍需单独校验。
     def tool_arguments(self, name, raw, *, outgoing):
         # Only opted-in file text can be substituted. A path, shell command or
         # unknown schema must never acquire a new meaning during restoration.
@@ -408,7 +425,9 @@ class PrivacyContext:
             self.trace.hit("placeholder", "incoming/tool_arguments", marker[0])
         return marker is not None
 
-    # 按字段类型和传输方向执行检测、阻断或脱敏，返回处理后的文本。
+    # 按字段类型和传输方向处理单段文本。
+    # 用户消息和工具结果可以脱敏，工具参数和元数据命中时直接阻断。
+    # 启用语义策略时，先分析原文，再脱敏和改写。
     def transform(self, text: str, kind: str, *, outgoing: bool, findings=UNPLANNED) -> str:
         structure = None
         if kind == "tool_output":
@@ -419,6 +438,7 @@ class PrivacyContext:
             except (ValueError, RecursionError):
                 pass
 
+        # 先对原文提取语义线索，再用脱敏后的文本和线索执行改写。
         semantic = outgoing and self.route.gate3_policies and kind in {"user", "tool_output"}
         plan = self._semantic_plan(structure) if semantic and structure is not None else None
         if findings is UNPLANNED:
@@ -445,6 +465,7 @@ class PrivacyContext:
         if structure is not None:
             try:
                 revised = json.loads(text)
+                # 只允许字符串值改变，键名、数组长度和其他值必须保持一致。
                 if not same_shape(structure, revised):
                     raise ValueError("Mask changed structure")
                 revised_values = self._structured_values(revised, plan, outgoing=outgoing)
@@ -462,6 +483,7 @@ class PrivacyContext:
         if not self.route.restore_pii:
             return text
 
+        # 仅替换当前映射中可还原的占位符。
         def replace(match):
             token = match[0]
             if self.trace and token in self.restore_values:

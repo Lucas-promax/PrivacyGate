@@ -10,12 +10,14 @@ PHRASE_LENGTH_AND_FREQUENCY = 0x2 | 0x4 | 0x10
 
 
 class SmartPinyin:
+    # 加载系统拼音词库，绑定原生接口并创建输入实例。
     def __init__(self):
         if not (DATA / "table.conf").is_file():
             raise OSError("Missing libpinyin dictionaries")
         lib = self.lib = c.CDLL("libpinyin.so.15")
         ptr, uint, string = c.c_void_p, c.c_uint, c.c_char_p
 
+        # 声明原生函数的参数和返回类型。
         def bind(name, result, *args):
             fn = getattr(lib, "pinyin_" + name)
             fn.argtypes, fn.restype = args, result
@@ -42,12 +44,14 @@ class SmartPinyin:
             lib.pinyin_fini(self.context)
             raise OSError("Cannot create libpinyin instance")
 
+    # 释放拼音实例和词库上下文。
     def close(self):
         if self.instance:
             self.lib.pinyin_free_instance(self.instance)
             self.lib.pinyin_fini(self.context)
             self.instance = None
 
+    # 解析拼音并按词频和词长生成候选，保留选词需要的原生指针。
     def candidates(self, text):
         lib, instance = self.lib, self.instance
         lib.pinyin_reset(instance)
@@ -62,9 +66,11 @@ class SmartPinyin:
             candidate, value = c.c_void_p(), c.c_char_p()
             if (lib.pinyin_get_candidate(instance, index, c.byref(candidate))
                     and lib.pinyin_get_candidate_string(instance, candidate, c.byref(value)) and value.value):
+                # 同一个词可能有多个候选，保留排序最靠前的指针供选词时使用。
                 self.words.setdefault(value.value.decode(), candidate)
         return list(self.words)
 
+    # 提交候选词并返回消耗的拼音长度。
     def choose(self, word):
         # Pointers are valid only until the next reset or lookup.
         return self.lib.pinyin_choose_candidate(self.instance, 0, self.words[word])

@@ -17,6 +17,7 @@ PROJECT = Path(__file__).resolve().parent.parent
 
 
 class DetectorRuntime:
+    # 管理本地检测器子进程并启动内存监控。
     def __init__(self, profiles, client: httpx.Client):
         self.profiles = profiles
         self.client = client
@@ -93,10 +94,12 @@ class DetectorRuntime:
             return None
         return status
 
-    # 管理检测器的启动和就绪等待流程。
+    # 先探测服务，未启动时按需检查内存并拉起本地进程。
+    # 等待健康检查通过，进程异常退出或启动超时时返回服务不可用错误。
     def _ensure(self, level, url, command, env=None):
         job = CURRENT.get()
 
+        # 将检测器状态写入当前任务的运行日志。
         def report(event):
             if job:
                 job.pool.log(job.owner, "detector", f"{level}_{event}", job.key)
@@ -146,6 +149,7 @@ class DetectorRuntime:
                             report("oom_priority_unavailable")
                     except OSError:
                         raise self._unavailable(level) from None
+            # 健康检查返回 503 表示服务仍在加载，继续等待即可。
             elif state != 503:
                 raise self._unavailable(level)
 
@@ -161,6 +165,7 @@ class DetectorRuntime:
             self.retire(level)
             raise self._unavailable(level)
 
+    # 构造检测服务不可用的统一错误。
     @staticmethod
     def _unavailable(level):
         return GatewayError(503, "detector_unavailable",

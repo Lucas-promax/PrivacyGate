@@ -46,6 +46,7 @@ def error_text(status, payload):
 
 
 class MainWindow(QMainWindow):
+    # 创建主窗口和各功能页面，初始化网关连接、账号状态和定时刷新任务。
     def __init__(self, args):
         super().__init__()
         self.setWindowTitle("PrivacyGate · 本地隐私网关")
@@ -236,6 +237,7 @@ class MainWindow(QMainWindow):
         self.dark = not self.dark
         self.apply_theme()
 
+    # 统一窗口工具按钮和图标尺寸。
     @staticmethod
     def setup_tool_button(widget):
         widget.setFixedSize(44, 44)
@@ -270,12 +272,14 @@ class MainWindow(QMainWindow):
             else:
                 self.showNormal()
 
+    # 窗口状态改变时同步全屏快捷键和按钮。
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "escape"):
             self.escape.setEnabled(self.isFullScreen())
             self.update_window_tools()
 
+    # 全屏时按 Esc 返回普通窗口。
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self.isFullScreen():
             self.leave_fullscreen()
@@ -283,6 +287,7 @@ class MainWindow(QMainWindow):
         else:
             super().keyPressEvent(event)
 
+    # 窗口缩放时更新界面比例和提示位置。
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "scale_timer"):
@@ -302,6 +307,7 @@ class MainWindow(QMainWindow):
             if self.banner.isVisible():
                 self.position_notice()
 
+    # 将提示框定位到窗口右下角。
     def position_notice(self):
         width = min(465, max(300, self.stack.width() - 44))
         height = max(44, self.banner.heightForWidth(width))
@@ -408,6 +414,7 @@ class MainWindow(QMainWindow):
         if new_password is not None:
             credentials["new_password"] = new_password
 
+        # 处理登录结果，成功后加载账号配置和页面数据。
         def logged_in(status, payload, _):
             if status == 403 and isinstance(payload, dict) and payload.get("error", {}).get("code") == "initial_password":
                 callback("initial_password")
@@ -425,6 +432,7 @@ class MainWindow(QMainWindow):
             else:
                 callback(error_text(status, payload))
 
+        # 注册成功后自动登录。
         def registered(status, payload, _):
             if status == 201:
                 self.gateway.request("POST", "/auth/login", logged_in, body=credentials)
@@ -443,6 +451,7 @@ class MainWindow(QMainWindow):
         self.review_polling = True
         token = self.identity["token"]
 
+        # 同步待确认请求，关闭已失效的确认框或展示下一条请求。
         def received(status, payload, _):
             self.review_polling = False
             if status == 401 and self.can_manage and self.identity["token"] == token:
@@ -471,7 +480,8 @@ class MainWindow(QMainWindow):
         self.review_dialog = None
         dialog.deleteLater()
 
-    # 通过桌面网关客户端发起带认证信息的 HTTP 请求。
+    # 使用当前账号令牌发起管理请求。
+    # 响应到达时检查登录状态和连接，按 HTTP 状态调用对应回调。
     def request(self, method, path, *, callback=None, body=None, settled=None, timeout=15000, allow=(), on_error=None):
         report = on_error or (lambda message: self.notice(message, error=True))
         if not self.can_manage:
@@ -481,9 +491,11 @@ class MainWindow(QMainWindow):
             return
         epoch = self.epoch
 
+        # 核对登录状态，处理过期令牌并分发成功或失败回调。
         def done(status, payload, _):
             if self.closing:
                 return
+            # 登录状态变化后，旧请求的响应不能更新新账号的界面。
             if epoch != self.epoch:
                 if on_error:
                     if settled:
@@ -534,6 +546,7 @@ class MainWindow(QMainWindow):
         self.route_revision += 1
         revision = self.route_revision
 
+        # 只应用最新的路由列表，内容改变时刷新相关页面。
         def result(payload):
             if revision != self.route_revision:
                 return
@@ -552,6 +565,7 @@ class MainWindow(QMainWindow):
     def load_semantic(self):
         revision = self.semantic_revision
 
+        # 加载请求期间规则库未被修改时才应用结果。
         def loaded(data):
             if revision == self.semantic_revision:
                 self.set_semantic_library(data, reload_routes=False)
@@ -578,6 +592,7 @@ class MainWindow(QMainWindow):
         self.auth.setEnabled(False)
         self.update_navigation()
 
+        # 退出后清理账号数据，按需打开登录窗口。
         def done(status, payload, _):
             self.clear_account()
             if not (200 <= status < 300 or status == 401):
@@ -633,6 +648,7 @@ class MainWindow(QMainWindow):
         self.centralWidget().setEnabled(False)
         self.top_status.setText("正在关闭控制台…")
 
+        # 注销完成后停止本窗口启动的网关或直接关闭窗口。
         def stop(*_):
             if self.gateway.owns_process:
                 self.gateway.stop()

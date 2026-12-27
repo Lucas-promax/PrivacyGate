@@ -28,6 +28,7 @@ def decode(text, ids, offsets, start_probs, end_probs, sep_id, threshold=0.5):
     s = e = 0
     while s < len(starts) and e < len(ends):
         if starts[s] <= ends[e]:
+            # 同一个终点对应多个候选起点时，后写入的起点距离更近。
             pairs[ends[e]] = starts[s]
             if starts[s] == ends[e]:
                 e += 1

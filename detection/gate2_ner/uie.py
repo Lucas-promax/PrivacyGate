@@ -88,6 +88,7 @@ class UIEModel:
     ) -> list[list[Candidate]]:
         if not texts:
             return []
+        # 抽取提示是共享模型的状态，切换、推理和恢复默认提示必须一起加锁。
         with self._lock:
             try:
                 if prompts is not None:

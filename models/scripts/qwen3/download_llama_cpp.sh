@@ -18,6 +18,7 @@ fi
 
 mkdir -p -- "$project_dir/runtimes"
 exec 9>"$project_dir/runtimes/.llama.cpp.install.lock"
+# 同一时间只允许一个安装进程检查和写入运行时目录。
 flock 9
 
 if [[ -e "$runtime_dir" || -L "$runtime_dir" ]]; then
@@ -59,6 +60,7 @@ mkdir -p -- "$download_dir"
 download_archive "$server_name" 0b21de91989e04e7cca05a320b1c075046ce427b59256ba51038df61e52bd5fe
 download_archive "$cuda_name" b8fd3ce0bf1a3f437bcd2b2df81e635828d58f3c9f0606faddbe813d56589590
 
+# 在目标目录旁完成解压，全部成功后再整体移入安装位置。
 staging=$(mktemp -d "$project_dir/runtimes/.llama.cpp.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 mkdir -- "$staging/bin" "$staging/cuda"

@@ -32,6 +32,7 @@ def measure(gate):
 
 
 class Runtime:
+    # 初始化全局并发限制、等待队列和运行日志。
     def __init__(self, root):
         self.cv = Condition()
         self.jobs = {}
@@ -108,6 +109,7 @@ class Runtime:
 
 
 class Job:
+    # 记录任务归属、取消信号、阶段耗时和检测统计。
     def __init__(self, pool, owner, key, client, session, stop):
         self.pool, self.owner, self.key = pool, owner, key
         self.stop = stop or Event()
@@ -172,6 +174,7 @@ class Job:
                 return None
             self.lease = lease
 
+        # 归还后台线程占用的检测名额，唤醒等待任务。
         def release():
             with self.pool.cv:
                 if self.lease is lease:
@@ -185,12 +188,14 @@ class Job:
     def is_set(self):
         return self.cancel.is_set() or self.stop.is_set()
 
-    # 进入指定阶段并按调度限制等待资源。
+    # 切换任务阶段，先释放上一阶段的名额。
+    # 检测和上游推理分别排队，按会话顺序、并发上限和等待时间决定是否放行。
     def enter(self, stage):
         p = self.pool
         with p.cv:
             self.leave()
             self.check()
+            # 人工确认和文本还原不占用检测或上游推理名额。
             if stage in ("review", "restore"):
                 self.change(stage)
                 return
@@ -200,6 +205,7 @@ class Job:
             try:
                 while True:
                     self.check()
+                    # 同一会话按请求顺序处理，其他会话可以越过被阻塞的队首任务。
                     blocked = self.session_blocked()
                     if not blocked and p.busy[stage] < p.limits[stage] and not any(
                             j.stage == self.stage and not j.session_blocked()

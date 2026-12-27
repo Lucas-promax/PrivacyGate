@@ -18,6 +18,7 @@ from .http_json import install_errors, read_json
 
 # 根据本地模型配置创建 UIE 实体检测 HTTP 服务。
 def create_worker(device: str, model: str):
+    # 服务启动时加载一次 UIE 模型，后续请求共用。
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         from paddlenlp.utils.log import logger
@@ -29,10 +30,13 @@ def create_worker(device: str, model: str):
     install_errors(app)
     inference = asyncio.Lock()
 
+    # 返回检测服务就绪状态。
     @app.get("/health")
     async def health():
         return {"status": "ok"}
 
+    # 校验文本长度和内存余量，串行执行实体识别。
+    # 只返回实体类型和原文字符区间，供网关按位置脱敏。
     @app.post("/detect")
     async def detect(request: Request):
         body = await read_json(request)
@@ -40,6 +44,7 @@ def create_worker(device: str, model: str):
             raise invalid("A text field is required.")
         if len(body["text"]) > MAX_FIELD_CHARS:
             raise GatewayError(413, "request_too_large", "Input exceeds the UIE limit.")
+        # 排队结束后再检查内存，等待期间其他进程可能已占用资源。
         async with inference:
             if model_pressure():
                 raise GatewayError(503, "detector_unavailable", "Insufficient memory for UIE.")

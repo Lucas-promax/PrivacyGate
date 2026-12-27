@@ -35,11 +35,14 @@ class RuleDetector:
                 raise ValueError('literal 规则缺少值捕获组')
             self.patterns.append((rule, pattern))
 
-    # 对文本执行选定规则、结构校验和结果去重，返回命中列表。
+    # 依次匹配规则，过滤占位符和变量引用，再按类型校验候选值。
+    # 多行凭据按完整块定位，结果按原文位置排序并按规则去重。
     def detect(self, document: TextDocument) -> list[Finding]:
         text = document.text
+        # 先记录每行起点，后续用二分查找定位命中行。CRLF 按一次换行计算。
         starts = [0] + [m.end() for m in re.finditer(r'\r\n|\r|\n', text)]
 
+        # 将字符偏移转换为从 1 开始的行号和列号。
         def position(offset):
             row = bisect_right(starts, offset) - 1
             return row + 1, offset - starts[row] + 1
@@ -50,6 +53,7 @@ class RuleDetector:
             matches = list(pattern.finditer(text)) if rule.id == 'private_key' else pattern.finditer(text)
             for index, match in enumerate(matches):
                 group = rule.group
+                # 只取实际匹配的值，保留引号和赋值符号，便于后续替换。
                 if group == 'literal':
                     group = next(g for g in ('double', 'single', 'backtick', 'bare') if match.groupdict().get(g) is not None)
                 start, end = match.span(group)
@@ -110,6 +114,7 @@ class RuleDetector:
                 end_line, end_column = position(end)
                 confidence = rule.confidence if status == rule.status else (.9 if status == 'match' else .6)
                 entity_type = rule.entity_type
+                # 通用赋值规则按字段名细分类型，忽略下划线、连字符和点号。
                 if entity_type == 'CREDENTIAL':
                     field = match.groupdict().get('field') or match.groupdict().get('tag') or ''
                     normalized = re.sub(r'[_\-.]', '', field).lower()

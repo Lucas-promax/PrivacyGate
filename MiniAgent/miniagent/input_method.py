@@ -2,6 +2,7 @@
 import os
 
 
+# 在 WSLg 中按需启用本地拼音输入，尊重用户已有的输入法设置。
 def configure_input_method():
     # WSLg can place the separate GTK IBus candidate window off screen.
     # Request plain key events and use libpinyin directly in the Qt editor.

@@ -2,6 +2,7 @@
 
 
 class GatewayError(Exception):
+    # 保存 HTTP 状态码、错误码和客户端提示。
     def __init__(self, status: int, code: str, message: str):
         super().__init__(message)
         self.status = status

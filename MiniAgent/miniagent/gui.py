@@ -111,6 +111,7 @@ class MiniAgent(QWidget):
     popout = Signal()
     connect_provider = Signal()
 
+    # 创建 MiniAgent 桌面界面，连接会话管理、输入法和任务进度事件。
     def __init__(self, *, embedded=False, store=None):
         super().__init__()
         self.setWindowTitle("MiniAgent")
@@ -257,6 +258,7 @@ class MiniAgent(QWidget):
         self.dark = not self.dark
         self.setStyleSheet(style(self.dark, self.scale))
 
+    # 窗口大小变化后更新布局。
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.adapt()
@@ -313,6 +315,7 @@ class MiniAgent(QWidget):
         self.sessions = {s["id"]: s for s in self.store.list()}
         self.rebuild()
 
+    # 打开搜索结果中的第一个会话。
     def first_result(self):
         for index in range(self.threads.count()):
             key = self.threads.item(index).data(Qt.UserRole)
@@ -399,7 +402,8 @@ class MiniAgent(QWidget):
         self.refresh()
         self.switch(self.key, remember=False)
 
-    # 切换到指定已有会话。
+    # 切换会话前暂存输入草稿，再恢复目标会话的工作区、模型和授权状态。
+    # 刷新侧栏和消息记录，最后将焦点移回输入框。
     def switch(self, key, remember=True):
         if self.process:
             return
@@ -496,6 +500,7 @@ class MiniAgent(QWidget):
         if item and item.data(Qt.UserRole) in self.sessions:
             self.menu(item.data(Qt.UserRole), self.threads.viewport().mapToGlobal(point))
 
+    # 显示指定会话的重命名和隐藏操作。
     def menu(self, key=None, position=None):
         key = key or self.key
         if self.process or not key:
@@ -518,6 +523,7 @@ class MiniAgent(QWidget):
             self.sessions[self.key]["title"] = name.strip()[:80]
             self.save()
 
+    # 隐藏会话并撤销本地自动批准状态，必要时切换到其他会话。
     def delete(self, key=None):
         key = key or self.key
         if self.process or key not in self.sessions:
@@ -533,6 +539,7 @@ class MiniAgent(QWidget):
             self.switch(next(iter(self.sessions), None))
         self.status.setText("对话已隐藏，可在侧栏「已隐藏」中恢复。")
 
+    # 从隐藏列表中选择会话，恢复并打开对应工作区。
     def restore_chat(self):
         if self.process or not self.store:
             return
@@ -555,7 +562,7 @@ class MiniAgent(QWidget):
         self.refresh()
         self.switch(session["id"])
 
-    # 根据会话历史刷新消息显示。
+    # 按消息顺序重绘对话，用工具调用 ID 将执行结果放回对应的详情卡片。
     def render(self):
         self.chat.clear()
         session = self.sessions.get(self.key, {})
@@ -646,7 +653,8 @@ class MiniAgent(QWidget):
         self.text.setReadOnly(running)
         self.search.setEnabled(not running)
 
-    # 读取用户输入并启动本轮 Agent 任务。
+    # 先处理斜杠命令，再校验当前会话、模型和工作区。
+    # 普通消息先保存为草稿，随后启动独立进程执行本轮对话。
     def start(self):
         if self.process:
             self.stop()
@@ -674,6 +682,7 @@ class MiniAgent(QWidget):
         if not Path(session["workspace"]).is_dir():
             self.status.setText("项目目录不存在，请重新选择。")
             return
+        # 发送前核对磁盘版本，避免旧窗口覆盖另一端更新的历史。
         if not self.store.path(self.key).exists() or self.store.load(self.key)["updated_at"] != session["updated_at"]:
             self.enter()
             self.status.setText("另一端已更新此会话，请检查后再次发送。")
@@ -707,8 +716,10 @@ class MiniAgent(QWidget):
     def update_progress(self):
         self.status.setText(f"{self.phase}  ·  {monotonic()-self.started:.0f} 秒")
 
-    # 处理 Agent 子进程返回的事件。
+    # 逐行解析子进程发来的 JSON 事件，更新正文、工具卡片和进度。
+    # 收到完成事件后写入正式历史，失败时保留草稿供用户重试。
     def receive(self, proc):
+        # 只处理当前任务的完整事件，忽略已停止进程迟到的信号。
         while self.process is proc and proc.canReadLine():
             try:
                 event = json.loads(bytes(proc.readLine()))
@@ -734,12 +745,14 @@ class MiniAgent(QWidget):
             elif kind == "done":
                 self.progress.stop()
                 session = self.sessions[self.key]
+                # 整轮成功后才将用户输入、工具结果和回复写入正式历史。
                 session["messages"] = value
                 if session["title"] == "新会话":
                     session["title"] = session["draft"].splitlines()[0][:50]
                 session.pop("draft", None)
                 session["notice"] = self.warning
                 self.save()
+                # 重绘消息前保存工具卡片的展开状态和滚动位置。
                 expanded = [toggle.isChecked() for toggle in self.chat.toggles]
                 follow = self.chat.follow
                 position = self.chat.verticalScrollBar().value()
@@ -788,6 +801,7 @@ class MiniAgent(QWidget):
         accept.setAutoDefault(False)
         line(layout, None, reject, accept)
 
+        # 确认框打开期间任务可能已停止，答复只发给原来的进程。
         def answer(ok):
             if proc is self.process:
                 if ok and auto.isChecked():

@@ -42,6 +42,7 @@ MEMBERS = tuple(f"B2NERD/{group}/{name}/train.json" for group, names in SOURCES.
 def fetch_range(start, stop):
     data = bytearray()
     for _ in range(4):
+        # 连接中断时从已收到的字节之后续传，保留本次区间的起点。
         offset = start + len(data)
         headers = {"Range": f"bytes={offset}-{stop - 1}", "Accept-Encoding": "identity"}
         expected = f"bytes {offset}-{stop - 1}/{ARCHIVE_SIZE}"
@@ -68,6 +69,7 @@ def fetch_selected_archive(path):
         stream.write(fetch_range(DIRECTORY_OFFSET, ARCHIVE_SIZE))
         with ZipFile(stream) as archive:
             offsets = sorted(info.header_offset for info in archive.infolist())
+            # 用下一条目起点确定当前条目的下载终点，包含文件头和压缩数据。
             next_offset = dict(pairwise([*offsets, DIRECTORY_OFFSET]))
             starts = [archive.getinfo(name).header_offset for name in MEMBERS]
         ranges = [(start, next_offset[start]) for start in starts]

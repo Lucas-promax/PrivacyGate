@@ -87,6 +87,7 @@ def collect(data, groups, review, filters):
             sample = Sample(content, key, source, index)
             if (source, index) in reviewed:
                 metadata = reviewed[source, index]
+                # 人工审核结果按源文件和行号索引，再核对文本以防数据版本变化。
                 if hashlib.sha256(content.encode()).hexdigest() != metadata["text_sha256"]:
                     raise ValueError(f"Reviewed negative source text changed: {source} row {index}")
                 negatives[sample] = set(metadata["exclude_types"])
@@ -116,10 +117,12 @@ def collect(data, groups, review, filters):
     return positives, negatives, source_labels
 
 
-# 按配置从候选样本中选取少样本训练及评测数据。
+# 按语言、实体类型和数据划分选取指定数量的正负样本。
+# 优先满足稀有类别，限制单一来源占比，并排除跨组重复文本。
 def select(data, config, review, filters):
     groups = config["languages"]
     positive_pool, negatives, observed = collect(data, groups, review, filters)
+    # 为已审核的负样本预留文本，避免被正样本提前占用。
     reserved = {sample.key for sample in negatives}
     rng = random.Random(SEED)
     output = {split: [] for split in SPLITS}
@@ -141,6 +144,7 @@ def select(data, config, review, filters):
                 source_count = len({sample.source for sample in pool})
                 chosen = 0
                 ordered = sorted(pool, key=lambda sample: len(sample.content) < 18)
+                # 先选不同的实体表述，数量不足时再允许相同实体出现在不同句子中。
                 for allow_repeated in (False, True):
                     for candidate in ordered:
                         if candidate.key in reserved or candidate.key in used_text:
@@ -176,10 +180,12 @@ def select(data, config, review, filters):
                         continue
                     if set(group["source_labels"]) & observed[lang, sample.key]:
                         continue
+                    # 忽略标点和大小写后相同的文本只能出现在同一数据划分中。
                     if near_duplicates.get(surface_key(sample.content), split) != split:
                         continue
                     pool.append((sample, bool(exclude & FOILS[kind])))
                 rng.shuffle(pool)
+                # 优先选含易混淆类型的负样本，同等条件下优先复用次数少的句子。
                 ranked = sorted(pool, key=lambda pair: (not pair[1], negative_reuse[pair[0].key]))
                 selected = ranked[:size["negative"]]
                 if len(selected) != size["negative"]:

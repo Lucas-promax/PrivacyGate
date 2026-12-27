@@ -15,6 +15,7 @@ class ScanSignals(QObject):
 
 
 class ScanJob(QRunnable):
+    # 初始化扫描路径、取消信号和进度通知。
     def __init__(self, path):
         super().__init__()
         self.path = path
@@ -24,6 +25,7 @@ class ScanJob(QRunnable):
 
     # 将后台扫描进度传递给界面。
     def progress(self, count, matches, name):
+        # 限制进度更新频率，避免大量小文件产生过多界面事件。
         if monotonic() - self.last > .15:
             self.last = monotonic()
             self.signals.progress.emit(f"已扫描 {count} 个文件 · {matches} 处命中 · {name}")
@@ -40,6 +42,7 @@ class ScanJob(QRunnable):
 
 
 class Scanner(QObject):
+    # 创建本地扫描界面和结果表格。
     def __init__(self, app):
         super().__init__(app)
         self.job = None
@@ -133,6 +136,7 @@ class Scanner(QObject):
     # 将后台扫描结果填入界面。
     @Slot(object)
     def finished(self, report):
+        # 清空或重新开始扫描后，忽略上一轮迟到的完成信号。
         if not self.job or self.sender() != self.job.signals:
             return
         self.job = None

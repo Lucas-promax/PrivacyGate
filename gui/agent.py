@@ -6,6 +6,7 @@ from MiniAgent.miniagent.gui import MiniAgent
 
 
 class AgentPage:
+    # 将 MiniAgent 嵌入主窗口，并绑定独立窗口的切换操作。
     def __init__(self, app):
         self.app = app
         self.view = QWidget()
@@ -32,6 +33,7 @@ class AgentPage:
         if self.popup.isVisible():
             self.popup.close()
             return
+        # 移动原有面板，保留会话状态和正在运行的任务。
         self.popup.layout().addWidget(self.panel)
         self.panel.pop.setText("嵌回主窗口")
         self.panel.show()
@@ -61,7 +63,8 @@ class AgentPage:
             return
         self.app.request("GET", "/account/routes", callback=self.offer)
 
-    # 提供当前网关的连接配置选项。
+    # 列出支持工具调用的路由，确认后申请接入令牌。
+    # 保存配置失败时撤销新令牌，避免留下无法使用的凭据。
     def offer(self, data):
         routes = [r for r in data["routes"] if r["tool_calls"]]
         if not routes:
@@ -91,6 +94,7 @@ class AgentPage:
             QMessageBox.information(self.panel, "已存在", "请在模型设置中管理同名配置。")
             return
 
+        # 将新签发的令牌写入本地模型配置并切换到该模型。
         def created(result):
             settings["models"][name] = dict(base_url=self.app.gateway.endpoint, model=alias,
                 api_key=result["token"], stream=True)
@@ -98,6 +102,7 @@ class AgentPage:
             try:
                 save_settings(settings)
             except OSError:
+                # 本地配置写入失败时，撤销刚签发的接入令牌。
                 self.app.request("DELETE", "/account/tokens/"+result["id"])
                 self.panel.status.setText("无法写入 MiniAgent 配置。")
                 return

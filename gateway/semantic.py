@@ -60,6 +60,7 @@ class SemanticLibrary:
 
     # 按引用顺序展开规则及规则组，返回有效规则文本。
     def resolve(self, refs):
+        # 同一规则可能被多个组引用，按首次出现的位置去重。
         ordered = {}
         for key in rule_ids(refs):
             if key in self.rules:

@@ -41,6 +41,7 @@ def evaluate(model, tokenizer, rows):
         gold_starts = get_bool_ids_greater_than(encoded["start_positions"])
         gold_ends = get_bool_ids_greater_than(encoded["end_positions"])
         gold = get_span(gold_starts, gold_ends)
+        # 按分词后的起止位置精确匹配，未配对的标注端点也计入真实数量。
         numbers = len(predicted & gold), len(predicted), max(len(gold_starts), len(gold_ends))
         for key in ("overall", row["lang"], f"{row['lang']}/{row['entity_type']}"):
             for i, number in enumerate(numbers):

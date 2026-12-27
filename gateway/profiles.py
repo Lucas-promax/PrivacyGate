@@ -138,6 +138,7 @@ class Profile:
 
     # 返回路由的配置版本标识。
     def route_version(self, alias: str) -> str:
+        # 会话版本包含展开后的语义规则和映射设置，相关配置变更后需新建会话。
         route = asdict(self.route(alias))
         if not route["semantic_refs"]:
             del route["semantic_refs"]
@@ -159,6 +160,7 @@ class Profile:
 
 
 class ProfileStore:
+    # 初始化账号配置目录和共享检测设置，首次启动时导入旧配置。
     def __init__(self, root: Path, legacy: Settings | None = None):
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -291,6 +293,7 @@ class ProfileStore:
             version = data.get("config_version", before.config_version)
             if type(version) is not int or version != before.config_version:
                 raise GatewayError(409, "profile_changed", "The profile has changed. Refresh before saving.")
+            # 局部更新先合并旧配置，再整体校验，避免字段之间的约束失效。
             source = {field: getattr(before, field) for field in EDITABLE}
             source["routes"] = {alias: asdict(route) for alias, route in before.routes.items()}
             source["semantic_library"] = before.semantic_library.items()

@@ -39,6 +39,7 @@ def spin(maximum):
 
 
 class HistoryPage:
+    # 创建任务历史列表、筛选控件和详情区。
     def __init__(self, app):
         self.app = app
         self.view, layout = page("任务历史", "按账号保存。脱敏档包含上游回复，仍可能含敏感信息。完整档包含原文，导出为明文。")
@@ -87,6 +88,7 @@ class HistoryPage:
 
     # 加载账号的推理历史及保存设置。
     def enter(self):
+        # 将历史保存模式和保留天数填入表单。
         def loaded(data):
             self.mode.setCurrentIndex(MODES.index(data["mode"]))
             self.days.setValue(data["days"])
@@ -96,6 +98,7 @@ class HistoryPage:
     # 保存推理历史记录配置。
     def save(self):
         data = dict(mode=MODES[self.mode.currentIndex()], days=self.days.value())
+        # 保存设置后重新加载历史列表。
         def saved(_):
             self.app.notice("已保存。缩短保留期会清理过期的推理任务。")
             self.load()
@@ -105,6 +108,7 @@ class HistoryPage:
     def load(self, delta=0):
         offset = max(0, self.offset+delta)
         load_id = self.load_id = object()
+        # 处理分页结果，当前页为空时回退或提示已到末页。
         def show(data):
             if load_id is not self.load_id:
                 return
@@ -124,6 +128,7 @@ class HistoryPage:
     def filter(self, *_):
         old = getattr(self, "visible", [])
         index = self.grid.currentRow()
+        # 筛选或分组会改变行号，按任务 ID 恢复选中项。
         current = old[index]["id"] if 0 <= index < len(old) else None
         self.visible = []
         rows = []
@@ -150,6 +155,7 @@ class HistoryPage:
         if i < 0 or i >= len(self.visible):
             return
         key = self.visible[i]["id"]
+        # 确认选中项仍是原任务后显示详情。
         def show(data):
             if self.grid.currentRow() != i or i >= len(self.visible) or self.visible[i]["id"] != key:
                 return
@@ -177,6 +183,7 @@ class HistoryPage:
         if QMessageBox.question(self.view, "确认删除", question) != QMessageBox.Yes or epoch != self.app.epoch:
             return
 
+        # 删除完成后恢复实时视图并刷新列表。
         def removed(_):
             self.dashboard.live()
             self.load()
@@ -187,6 +194,7 @@ class HistoryPage:
 
 
 class Workbench:
+    # 初始化实时监控、运行日志及历史页面，定时刷新网关状态。
     def __init__(self, app):
         self.app = app
         self.agent = AgentPage(app)
@@ -295,6 +303,7 @@ class Workbench:
         jobs = data["jobs"]
         self.overview.setText(metrics(data))
         self.history.dashboard.update(data)
+        # 仅首次刷新填入调度参数，避免定时轮询覆盖管理员正在编辑的值。
         if self.initial:
             for k, box in self.limits.items():
                 box.setValue(data["limits"][k])
@@ -302,6 +311,7 @@ class Workbench:
             self.apply.setEnabled(bool(self.app.identity.get("is_admin")))
             self.initial = False
         self.load.setText(metrics(data))
+        # 平均耗时和 P95 使用最近的任务样本，请求数单独统计近一分钟。
         ms = sorted(r["elapsed"] for r in recent)
         rpm = sum(r["at"] >= time()-60 for r in recent)
         self.performance.setText(f'近一分钟 {rpm} 个请求     平均 {sum(ms)//max(1,len(ms))} ms     '

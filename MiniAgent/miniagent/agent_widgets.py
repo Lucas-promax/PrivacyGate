@@ -16,6 +16,7 @@ class Composer(QPlainTextEdit):
     dismiss = Signal()
     browse = Signal(int)
 
+    # 初始化消息输入框和命令补全状态。
     def __init__(self):
         super().__init__()
         self.composing = False
@@ -37,6 +38,7 @@ class Composer(QPlainTextEdit):
         self.composing = bool(event.preeditString())
         super().inputMethodEvent(event)
 
+    # 在 Qt 处理焦点切换前拦截补全键，避免 Tab 跳到其他控件。
     def event(self, event):
         # Qt handles Tab for focus traversal before keyPressEvent.
         if (event.type() == QEvent.KeyPress and event.key() == Qt.Key_Tab and not event.modifiers()
@@ -65,6 +67,7 @@ class Composer(QPlainTextEdit):
 
 
 class Message(QTextBrowser):
+    # 创建用于显示用户或助手消息的文本控件。
     def __init__(self, content, user=False):
         super().__init__()
         self.setObjectName("userMessage" if user else "answer")
@@ -91,12 +94,14 @@ class Message(QTextBrowser):
     def fit(self, *_):
         self.setFixedHeight(int(self.document().size().height()) + 4)
 
+    # 将滚轮事件交给外层会话视图。
     def wheelEvent(self, event):
         event.ignore()
 
 
 class ToolText(QPlainTextEdit):
     """Compact output that scrolls internally only for large results."""
+    # 创建只读工具详情框，根据内容调整高度。
     def __init__(self, value):
         super().__init__()
         self.setObjectName("toolContent")
@@ -106,6 +111,7 @@ class ToolText(QPlainTextEdit):
         self.document().documentLayout().documentSizeChanged.connect(self.fit)
         self.fit()
 
+    # 窗口宽度变化后重新计算文本高度。
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.fit()
@@ -115,6 +121,7 @@ class ToolText(QPlainTextEdit):
         line = self.fontMetrics().lineSpacing()
         self.setFixedHeight(min(16, max(1, self.document().lineCount()))*line + 14)
 
+    # 工具结果滚到边界时，将滚轮事件交给外层会话视图。
     def wheelEvent(self, event):
         bar = self.verticalScrollBar()
         if (event.angleDelta().y() > 0 and bar.value() == 0) or (
@@ -132,6 +139,7 @@ TOOL_NAMES = {
 
 
 class ToolDetails(QFrame):
+    # 组装工具参数和执行结果的详情面板。
     def __init__(self, arguments, result, *, name="", preview=False):
         super().__init__()
         self.name = name
@@ -187,6 +195,7 @@ class ToolDetails(QFrame):
 
 
 class Transcript(QScrollArea):
+    # 初始化会话滚动区和消息列表。
     def __init__(self):
         super().__init__()
         self.setWidgetResizable(True)
@@ -207,6 +216,7 @@ class Transcript(QScrollArea):
         self.verticalScrollBar().valueChanged.connect(self.track)
         self.clear()
 
+    # 调整会话宽度并重新排列消息。
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.reflow()
@@ -227,6 +237,7 @@ class Transcript(QScrollArea):
 
     # 跟踪会话内容的滚动位置。
     def track(self, position):
+        # 离底部不足 30 像素时继续跟随新消息，向上翻阅时保留当前位置。
         self.follow = position >= self.verticalScrollBar().maximum()-30
 
     # 将会话视图滚动至相应位置。
@@ -251,7 +262,7 @@ class Transcript(QScrollArea):
     def toPlainText(self):
         return "\n".join(part.toPlainText() for part in self.parts)
 
-    # 创建对应角色的消息组件。
+    # 按角色渲染一条完整消息。助手回复中的代码块单独展示，用户输入按原文显示。
     def message(self, content, user=False):
         if not content:
             return
@@ -262,6 +273,7 @@ class Transcript(QScrollArea):
         column.setContentsMargins(*((16, 10, 16, 10) if user else (2, 2, 2, 2)))
         if not user:
             pieces = re.split(r"(?m)^```([^\n`]*)\n(.*?)^```[ \t]*$", content, flags=re.DOTALL)
+            # 正则的两个捕获组也会进入分割结果，每组三项依次为正文、语言和代码。
             for i in range(0, len(pieces), 3):
                 if pieces[i].strip():
                     view = Message(pieces[i].strip())
@@ -314,6 +326,7 @@ class Transcript(QScrollArea):
 
     # 将文本消息加入会话视图。
     def append(self, text):
+        # 流式片段共用一个文本控件，整轮结束后再按完整消息排版。
         if self.live is None:
             self.live = Message("")
             self.parts.append(self.live)
@@ -335,6 +348,7 @@ class Transcript(QScrollArea):
         toggle.setCheckable(True)
         toggle.setCursor(Qt.PointingHandCursor)
 
+        # 展开或收起工具详情，保持标题在当前视口中的位置。
         def expand(opened):
             # Keep the clicked header in place while the transcript grows.
             self.follow = False

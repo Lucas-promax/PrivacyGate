@@ -24,6 +24,7 @@ def resolve_span(sentence, entity):
     name = entity.get("name")
     if not isinstance(name, str) or not name.strip():
         return None, "invalid"
+    # 缺少标注位置时，只在实体原文唯一出现的情况下补齐区间。
     if "pos" not in entity:
         start = sentence.find(name)
         if start < 0:
@@ -68,7 +69,8 @@ def text_key(text):
     return hashlib.sha256(normalized.encode("utf-8")).digest()
 
 
-# 按标签选择配置转换 B2NERD 数据为 UIE 训练格式。
+# 将来源标签映射到 UIE 提示词，按文本和提示词合并实体区间。
+# 过滤无效或过长样本，按配置抽取负样本，再按文本划分训练集和验证集。
 def prepare(root, mapping, *, max_seq_length, dev_fraction, negative_probability):
     examples = {}
     invalid_examples = set()
@@ -100,9 +102,11 @@ def prepare(root, mapping, *, max_seq_length, dev_fraction, negative_probability
                 span, status = resolve_span(sentence, entity)
                 if span is None or span[0] < trim or span[1] - trim > len(text):
                     stats[status if span is None else "invalid"] += 1
+                    # 标注有误的文本和提示词组合整组剔除，避免误作负样本。
                     invalid_examples.add((text, prompt))
                     continue
                 stats[status] += 1
+                # 多个来源标签可以映射到同一提示词，合并区间并扣除句首空白。
                 grouped[prompt].add((span[0] - trim, span[1] - trim))
             for prompt in prompts:
                 spans = grouped.get(prompt, set())
@@ -121,6 +125,7 @@ def prepare(root, mapping, *, max_seq_length, dev_fraction, negative_probability
         if (text, prompt) in invalid_examples:
             stats["invalid_examples_skipped"] += 1
             continue
+        # 只按归一化文本划分数据，确保同一句话的不同提示词留在同一组。
         draw = int.from_bytes(text_key(text)[:8], "big") / 2**64
         split = "dev" if draw < dev_fraction else "train"
         splits[split].append({

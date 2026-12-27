@@ -30,6 +30,7 @@ _RESPONSE_FIELDS = {
 
 
 @dataclass
+# 保留容器和键，检测完成后直接写回原消息，兼容字符串和分段文本。
 class Field:
     owner: dict | list
     key: str | int
@@ -117,11 +118,13 @@ def tool_fields(calls, fields: list[Field], structural: list):
             require(isinstance(json.loads(function["arguments"]), dict), "Tool arguments must be a JSON object.")
         except (ValueError, RecursionError):
             raise invalid("Tool arguments must be a JSON object.") from None
+        # 调用 ID 和函数名用于关联工具结果，命中敏感信息时只能阻断。
         structural.extend((call["id"], function["name"]))
         fields.append(Field(function, "arguments", "tool_arguments"))
 
 
-# 校验消息角色与内容结构，收集需要隐私处理的字段。
+# 按消息角色检查允许的字段，收集正文、工具参数及结构标识符。
+# 字符串正文和分段正文都用 Field 指向原容器中的位置，方便后续原地修改。
 def message_fields(message, fields: list[Field], structural: list, *, response: bool = False):
     require(isinstance(message, dict), "Each message must be an object.")
     role = message.get("role")
@@ -173,7 +176,8 @@ class ChatCompletions:
             require(body.get("n", 1) == 1, "Streaming supports one choice.")
         require(isinstance(body.get("messages"), list) and bool(body["messages"]), "A nonempty messages array is required.")
 
-    # 检查并脱敏出站消息，注入占位符使用说明后返回外发请求。
+    # 校验消息、工具定义和生成参数，收集需要处理的字段。
+    # 脱敏完成后添加占位符使用说明，将路由别名换成上游模型名。
     def request(self, body: dict, context: PrivacyContext, *, adaptive=None):
         fields = []
         structural = []
@@ -193,7 +197,7 @@ class ChatCompletions:
             or any(message["role"] == "tool" or message.get("tool_calls") for message in body["messages"])
         ):
             raise invalid("This model route does not support tool calls.")
-        # Include complete JSON so rules can recognize credential-labelled fields.
+        # 整段 JSON 保留键值上下文，递归扫描则能检查解码后的字符串。
         context.transform(json.dumps(options, ensure_ascii=False), "metadata", outgoing=True)
         scan_metadata([structural, options], context, outgoing=True)
         if adaptive:
@@ -213,7 +217,8 @@ class ChatCompletions:
         body.setdefault("stream", False)
         return body
 
-    # 验证上游回复格式，检查工具参数并还原回复正文。
+    # 校验上游回复的结构和工具调用权限，再还原助手正文。
+    # 工具参数单独检查，返回给客户端的模型名使用原始别名。
     def response(self, payload: dict, alias: str, context: PrivacyContext):
         # llama.cpp adds performance telemetry outside the Chat Completions schema.
         if isinstance(payload, dict):

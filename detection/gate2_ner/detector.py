@@ -24,7 +24,8 @@ class NERDetector:
     ) -> list[Finding]:
         return self.detect_batch([text], extra_prompt_types=extra_prompt_types)[0]
 
-    # 批量检测文本，返回与输入顺序对应的命中列表。
+    # 将长文本切成重叠窗口，按批次调用实体模型。
+    # 将窗口内的命中换算回原文坐标并去重，结果顺序与输入一致。
     def detect_batch(
         self, texts: Sequence[str], *, extra_prompt_types: Mapping[str, str] | None = None
     ) -> list[list[Finding]]:
@@ -40,6 +41,7 @@ class NERDetector:
         for index, text in enumerate(texts):
             if not text.strip():
                 continue
+            # 相邻窗口重叠 96 个字符，让跨边界的实体有机会完整出现在一个窗口内。
             for offset in range(0, len(text), _WINDOW_CHARS - _OVERLAP_CHARS):
                 window = text[offset:offset + _WINDOW_CHARS]
                 if window.strip():
@@ -65,6 +67,7 @@ class NERDetector:
                 if finding is None:
                     continue
                 key = finding.start, finding.end, finding.entity_type
+                # 重叠窗口可能重复命中同一实体，只保留置信度最高的一次。
                 previous = findings[index].get(key)
                 if previous is None or previous.confidence < finding.confidence:
                     findings[index][key] = finding

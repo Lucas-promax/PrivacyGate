@@ -26,6 +26,7 @@ def item_name(library, key):
 class SemanticPicker(QListWidget):
     """Use checked rows for selections across both kinds of library entries."""
 
+    # 按预选顺序创建可勾选的规则列表。
     def __init__(self, library, selected=(), *, groups=True):
         super().__init__()
         self.setMinimumHeight(185)
@@ -75,6 +76,7 @@ def dialog_buttons(save_text, save, cancel):
 
 
 class SelectionDialog(QDialog):
+    # 创建语义规则和规则组选择窗口。
     def __init__(self, parent, library, selected):
         super().__init__(parent)
         self.setWindowTitle("选择语义规则")
@@ -100,6 +102,7 @@ class SelectionDialog(QDialog):
 
 
 class EntryDialog(QDialog):
+    # 根据条目类型创建规则文本或规则组成员编辑表单。
     def __init__(self, parent, kind, key, data):
         super().__init__(parent)
         self.app = parent
@@ -137,6 +140,7 @@ class EntryDialog(QDialog):
         layout.addWidget(self.controls)
         self.name.setFocus()
 
+    # 保存请求完成后才允许取消。
     def reject(self):
         if self.controls.isEnabled():
             super().reject()
@@ -154,6 +158,7 @@ class EntryDialog(QDialog):
         if self.key:
             path += f"/{self.key}"
 
+        # 用服务端返回的规则库刷新页面并关闭表单。
         def saved(payload):
             self.app.set_semantic_library(payload)
             self.accept()
@@ -164,6 +169,7 @@ class EntryDialog(QDialog):
 
 
 class SemanticPage:
+    # 创建语义规则库管理页面。
     def __init__(self, app):
         self.app = app
         self.view, layout = page("语义规则", "按条管理 Gate 3 的规则，把常用组合保存成规则组。")
@@ -221,6 +227,7 @@ class SemanticPage:
     def update(self):
         for kind, (listing, _, _, _, _, add) in self.panels.items():
             previous = self.selected(kind)
+            # 重建列表时暂停选中信号，恢复选中项后再统一刷新详情。
             listing.blockSignals(True)
             listing.clear()
             for key, entry in self.app.semantic_library[kind].items():
